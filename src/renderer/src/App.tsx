@@ -143,6 +143,12 @@ export function App() {
         status={statusOf(state)}
         testing={testing}
         onPermission={() => void run(() => window.snap.permission())}
+        onCopyPath={() =>
+          void run(
+            () => window.snap.copyText(state?.appPath || ""),
+            "已复制 App 路径",
+          )
+        }
         onTest={() => {
           if (testing) return;
           setTesting(true);

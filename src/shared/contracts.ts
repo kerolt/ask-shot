@@ -133,6 +133,8 @@ export interface GatewayState {
 
 export interface ConnectionState extends GatewayState {
   appName: string;
+  appPath: string;
+  packaged: boolean;
   backgroundAvailable: boolean;
 }
 
@@ -143,6 +145,7 @@ export interface SnapBridge {
   revoke(id: string): Promise<ConnectionState>;
   pause(value: boolean): Promise<ConnectionState>;
   permission(): Promise<void>;
+  copyText(text: string): Promise<void>;
   testCapture(): Promise<{ width: number; height: number }>;
   copyAddress(): Promise<void>;
   openPhonePreview(): Promise<void>;

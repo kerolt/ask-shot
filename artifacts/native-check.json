@@ -1,11 +1,11 @@
 {
-  "at": "2026-10-25T11:10:50.638Z",
+  "at": "2026-10-25T11:19:47.304Z",
   "platform": "darwin",
   "ready": true,
   "permission": "denied",
   "capture": {
     "success": false,
-    "error": "Error invoking remote method 'snap:test-capture': Error: 请在电脑 App 中开启屏幕录制权限，然后重启 App"
+    "error": "Error invoking remote method 'snap:test-capture': Error: 屏幕录制权限已被系统拒绝：请在 系统设置 › 隐私与安全性 › 屏幕录制 中允许，并完全退出后重启应用"
   },
   "hotkeys": {
     "bindings": 2,

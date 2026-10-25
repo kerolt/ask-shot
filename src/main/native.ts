@@ -33,7 +33,11 @@ export function createNative(): NativeAdapter {
     capturing = true;
     try {
       if (permission() !== "granted") {
-        throw new Error("请在电脑 App 中开启屏幕录制权限，然后重启 App");
+        throw new Error(
+          permission() === "not-determined"
+            ? "尚未授权屏幕录制：请点「检查截屏」，在系统弹窗里选择允许"
+            : "屏幕录制权限已被系统拒绝：请在 系统设置 › 隐私与安全性 › 屏幕录制 中允许，并完全退出后重启应用",
+        );
       }
       const display =
         screen

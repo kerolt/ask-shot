@@ -8,6 +8,7 @@ const bridge: SnapBridge = {
   revoke: (id) => ipcRenderer.invoke("snap:revoke", id),
   pause: (value) => ipcRenderer.invoke("snap:pause", value),
   permission: () => ipcRenderer.invoke("snap:permission"),
+  copyText: (text) => ipcRenderer.invoke("snap:copy-text", text),
   testCapture: () => ipcRenderer.invoke("snap:test-capture"),
   copyAddress: () => ipcRenderer.invoke("snap:copy"),
   openPhonePreview: () => ipcRenderer.invoke("snap:preview"),

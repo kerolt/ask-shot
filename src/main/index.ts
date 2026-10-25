@@ -83,9 +83,19 @@ async function start(): Promise<void> {
     });
   }
 
+  // 屏幕录制授权面板里出现的是可执行文件所在的 .app：开发模式是
+  // node_modules 里的 Electron，而不是打包后的 Snap-Solver。
+  function appBundlePath(): string {
+    const marker = ".app/";
+    const index = process.execPath.indexOf(marker);
+    return index === -1 ? process.execPath : process.execPath.slice(0, index + 4);
+  }
+
   const connectionState = async (): Promise<ConnectionState> => ({
     ...(await gatewayInstance.state()),
-    appName: app.getName(),
+    appName: app.isPackaged ? app.getName() : "Electron",
+    appPath: process.platform === "darwin" ? appBundlePath() : "",
+    packaged: app.isPackaged,
     backgroundAvailable: Boolean(tray),
   });
   handle("snap:state", connectionState);
@@ -111,6 +121,11 @@ async function start(): Promise<void> {
     return connectionState();
   });
   handle("snap:permission", () => native.openPermission());
+  handle("snap:copy-text", (text: unknown) => {
+    if (typeof text !== "string" || !text.length || text.length > 2048)
+      throw new Error("内容格式不正确");
+    native.copy(text);
+  });
   handle("snap:test-capture", async () => {
     const result = await native.capture();
     return { width: result.width, height: result.height };
