@@ -1,5 +1,27 @@
 import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
+import type { Plugin } from "vite";
+
+// 生产 CSP 与旧版一致：全部自托管、无外部连接。开发态额外允许
+// react-refresh 的内联 preamble、JS 注入样式与 HMR WebSocket。
+const CSP_PROD =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'";
+const CSP_DEV =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws:; object-src 'none'";
+
+function cspPlugin(): Plugin {
+  return {
+    name: "snap-solver:csp",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        return html.replaceAll("%CSP%", ctx.server ? CSP_DEV : CSP_PROD);
+      },
+    },
+  };
+}
 
 // Electron 三段构建：主进程与 preload 打包到 out/，渲染层输出 out/renderer/。
 // 依赖（express/http-proxy/qrcode）保持 external，由 node_modules 提供，
@@ -28,6 +50,7 @@ export default defineConfig({
     },
   },
   renderer: {
+    plugins: [react(), tailwindcss(), cspPlugin()],
     root: path.resolve(import.meta.dirname, "src/renderer"),
     build: {
       outDir: path.resolve(import.meta.dirname, "out/renderer"),

@@ -68,13 +68,14 @@ async function start(): Promise<void> {
     channel: string,
     callback: (...args: any[]) => T,
   ): void {
+    const devServerUrl = process.env.ELECTRON_RENDERER_URL;
     ipcMain.handle(channel, (event, ...args) => {
-      if (
-        event.sender !== window?.webContents ||
-        event.senderFrame?.url !== pathToFileURL(page).href
-      ) {
-        throw new Error("不接受来自其他页面的桌面操作");
-      }
+      const frame = event.senderFrame?.url;
+      const fromWindow =
+        event.sender === window?.webContents &&
+        (frame === pathToFileURL(page).href ||
+          Boolean(devServerUrl && frame?.startsWith(devServerUrl)));
+      if (!fromWindow) throw new Error("不接受来自其他页面的桌面操作");
       return callback(...args);
     });
   }
@@ -150,7 +151,11 @@ async function start(): Promise<void> {
       mainWindow.hide();
     }
   });
-  await mainWindow.loadFile(page);
+  // electron-vite dev 通过本地 dev server 加载渲染层以获得热更新；
+  // 生产与 preview 均直接加载构建产物文件。
+  if (process.env.ELECTRON_RENDERER_URL)
+    await mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else await mainWindow.loadFile(page);
   mainWindow.show();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
