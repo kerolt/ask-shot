@@ -1,7 +1,8 @@
-const { existsSync } = require("node:fs");
-const { spawnSync } = require("node:child_process");
-const path = require("node:path");
-const root = path.resolve(__dirname, "..");
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
 const windows = process.platform === "win32";
 const python = path.join(
   root,
@@ -9,7 +10,8 @@ const python = path.join(
   windows ? "Scripts/python.exe" : "bin/python",
 );
 const hasUv = !spawnSync("uv", ["--version"], { stdio: "ignore" }).error;
-function run(command, args) {
+
+function run(command: string, args: string[]): void {
   const result = spawnSync(command, args, {
     cwd: root,
     stdio: "inherit",
@@ -22,6 +24,7 @@ function run(command, args) {
     process.exit(1);
   }
 }
+
 if (!existsSync(python)) {
   if (hasUv) run("uv", ["venv", ".runtime", "--python", "3.12"]);
   else {
@@ -42,8 +45,9 @@ run(python, [
 // Install the official slim dependency set, then the unmodified wheel without
 // its full/RAG extras. Both sources are pinned to the same upstream release.
 const install = hasUv
-  ? (args) => run("uv", ["pip", "install", "--python", python, ...args])
-  : (args) => run(python, ["-m", "pip", "install", ...args]);
+  ? (args: string[]) =>
+      run("uv", ["pip", "install", "--python", python, ...args])
+  : (args: string[]) => run(python, ["-m", "pip", "install", ...args]);
 install(["-r", "runtime/requirements.lock"]);
 install(["--no-deps", "open-webui==0.12.2"]);
 run(python, [

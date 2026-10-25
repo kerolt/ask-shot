@@ -1,12 +1,13 @@
 # 验收记录
 
-更新日期：2026-10-22。源码开发态，未签名、未打包、未发布安装包。
+更新日期：2026-10-24。源码开发态，未公证、未发布安装包。
 
 ## 已实际验证
 
 | 项目 | 证据与结果 |
 | --- | --- |
 | macOS Electron App | 窗口实际打开，聊天运行层就绪；见 `artifacts/native-check.json` |
+| macOS 打包应用 | `npm run package:mac` 生成 adhoc 签名应用；独立数据目录启动后运行层就绪、屏幕权限 granted |
 | 原生屏幕获取 | 系统权限 granted，获取 2560 × 1655 截图；只检查尺寸，没有向外部模型发送 |
 | 关闭到托盘 | 窗口隐藏、进程保留；退出后停止后台子进程 |
 | 手机网页流程 | Chromium、WebKit 的 390 × 844 与 320 × 740 触屏视口，真实 Open WebUI 0.12.2 |
@@ -21,11 +22,32 @@
 | 历史与撤销 | 完整回答后刷新仍在；撤销设备后需重新配对 |
 | 首次引导 | 没有任何密钥时可进入模型配置，截屏按钮明确禁用；Chromium / WebKit 均已验证 |
 | 模型设置 | 表单按需展开，留空保存保留密钥，不回显、不额外调用模型 |
+| 自定义端点与模型名 | 手机表单创建、编辑、移除自定义 OpenAI 兼容服务；原生模型选择器出现填写的模型名，请求实际使用该名称；修改模型列表会删除旧模型配置，移除后连接与模型配置都消失；自定义服务接口不返回密钥 |
 | 状态与窄屏 | 320 像素宽度下常用按钮可点击且无遮挡；权限不足只禁用截屏；暂停、启动失败、断连、模型列表读取失败和恢复均已验证 |
 | 刷新后的异常页面 | 423 / 503 返回可操作的等待页；恢复后回到原 URL；API 保持 JSON 响应与原错误码 |
 | OpenAI Responses | 真实框架将 Chat Completions 风格图片消息转成 `input_image` 并路由到 `/responses`，通过本地模拟端点验证 |
-| 配对 / 网关 | 6 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退 |
+| 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
+
+## 2026-10-24 自定义端点与模型名
+
+- `npm run check` 通过：类型检查、浏览器构建、模型目录与产品开关。
+- `npm test` 10 项通过；新增 4 项离线测试覆盖自定义连接识别、移除后的地址/密钥/索引重排以及地址、密钥、名称、模型名和协议校验。
+- Chromium、WebKit 共 22 项浏览器流程在同一次完整运行中全部通过。新增用例通过手机页面创建包含两个模型名的自定义服务，在原生模型选择器中选中并发送，确认模拟端点收到填写的模型名；随后编辑模型列表，确认旧模型配置被删除；最后移除服务，确认连接和模型配置都清理完成。
+- 使用新的 Runtime 实例复用同一数据目录启动，确认自定义服务、Responses 协议设置和模型配置在重启后恢复。
+- `npm run package:mac` 生成 `build/dist/Snap-Solver-darwin-arm64/Snap-Solver.app`，`codesign --verify --deep --strict` 通过；用独立数据目录启动打包应用，Open WebUI 运行层就绪，屏幕权限为 granted，并生成手机连接地址。
+- 测试使用本地模拟端点，外部模型调用为 0 次；本轮没有重复实体手机、Windows 与 Electron 原生截屏验收。
+
+## 2026-10-23 TypeScript 与 ES module 重构
+
+源码从 CommonJS 全部改为 ESM TypeScript。Node / Electron 直接执行 `.ts`；`web/` 与 `desktop/ui/app.ts` 由 esbuild 生成浏览器脚本。preload 改为 ESM 并关闭窗口 sandbox，contextIsolation、nodeIntegration: false、CSP、导航拦截与窄 IPC 校验保持不变。
+
+- `npm run check` 通过：`tsc --noEmit`、浏览器构建、模型目录与产品开关校验。
+- `npm test` 通过 6 项配对与网关测试。
+- Chromium、WebKit 各 10 项浏览器流程在同一次完整运行中全部通过。
+- macOS 隔离 Electron 检查通过：启动、暂停 / 恢复、原生截屏 2560 × 1665、关闭到托盘；见 `artifacts/native-check.json`。
+- `npm run package:mac` 生成 adhoc macOS 应用；用独立数据目录启动，Electron 主进程与 preload 的 `.ts` 入口实际运行到聊天层就绪，退出正常。
+- 外部模型调用仍为 0 次；本轮没有重复实体手机与 Windows 真机验收。
 
 ## 2026-10-22 提交前检查
 

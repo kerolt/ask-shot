@@ -2,7 +2,7 @@
 :root { color-scheme: light; font-family: var(--snap-font); color: var(--snap-ink); background: var(--snap-bg); font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button, a { touch-action: manipulation; }
 button { cursor: pointer; min-height: 44px; }
 a { color: inherit; }
@@ -14,9 +14,10 @@ button:disabled { opacity: .5; cursor: wait; }
 h1 { font-size: 30px; line-height: 1.35; letter-spacing: -.8px; font-weight: 650; margin: 18px 0 10px; }
 .section-note { font-size: 14px; color: var(--snap-muted); line-height: 1.7; margin: 8px 0; }
 label { display: block; font-size: 13px; font-weight: 500; color: var(--snap-muted); margin: 14px 0 9px; }
-input, select { width: 100%; background: white; border: 1px solid #dce1ea; color: var(--snap-ink); border-radius: 11px; min-height: 50px; padding: 12px 14px; font-size: 16px; }
-input::placeholder { color: #9ca6b5; }
-input:focus { border-color: var(--snap-blue); }
+input, select, textarea { width: 100%; background: white; border: 1px solid #dce1ea; color: var(--snap-ink); border-radius: 11px; min-height: 50px; padding: 12px 14px; font-size: 16px; }
+textarea { min-height: 112px; line-height: 1.6; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; }
+input::placeholder, textarea::placeholder { color: #9ca6b5; }
+input:focus, textarea:focus { border-color: var(--snap-blue); }
 .primary { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0 18px; background: var(--snap-blue); color: white; border: 0; border-radius: 11px; font-size: 14px; font-weight: 600; margin-top: 16px; box-shadow: 0 2px 3px #2764e714; }
 .primary:hover { background: var(--snap-blue-hover); }
 .message, #pair-error { font-size: 13px; line-height: 1.7; color: var(--snap-warn); margin: 12px 0; }
@@ -60,6 +61,12 @@ footer span { margin: 0 7px; color: var(--snap-faint); }
 .provider-button[data-id='alibaba'] .provider-mark { color: #8861bd; background: #f1edfa; font-family: var(--snap-font); font-size: 19px; }
 .provider-button[data-id='doubao'] .provider-mark { color: #417d85; background: #e9f4f5; font-family: var(--snap-font); font-size: 19px; }
 .provider-button[data-id='moonshot'] .provider-mark { color: #465b80; background: #edf0f6; }
+.provider-button.custom-provider .provider-mark { color: var(--snap-blue); background: var(--snap-blue-soft); font-family: var(--snap-font); font-size: 19px; }
+.provider-add { width: 100%; display: grid; grid-template-columns: 42px 1fr; grid-template-rows: auto auto; column-gap: 13px; align-items: center; text-align: left; padding: 14px 16px; min-height: 74px; background: #f8faff; color: var(--snap-blue); border: 0; border-top: 1px solid var(--snap-line); font-size: 14px; }
+.provider-add:hover { background: #f1f6ff; }
+.provider-add .provider-mark { grid-row: 1 / 3; grid-column: 1; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 11px; background: var(--snap-blue-soft); color: var(--snap-blue); font-size: 22px; }
+.provider-add > span:not(.provider-mark) { grid-column: 2; font-weight: 600; }
+.provider-add small { grid-column: 2; font-size: 12px; color: var(--snap-muted); margin-top: 5px; }
 .settings-info { color: var(--snap-muted); font-size: 12px; line-height: 1.85; }
 .settings-info summary { cursor: pointer; min-height: 44px; padding: 14px 3px; }
 .settings-info p { margin: 7px 0; }
@@ -68,6 +75,7 @@ footer span { margin: 0 7px; color: var(--snap-faint); }
 .sheet-head { display: flex; justify-content: flex-end; align-items: center; height: 50px; margin-right: -8px; }
 #close-provider { min-width: 48px; background: none; border: 0; color: var(--snap-blue); font-size: 14px; }
 .credentials { margin: 0; }
+.credentials[hidden] { display: none; }
 .credentials h2 { font-size: 25px; font-weight: 650; letter-spacing: -.6px; margin: 0 0 26px; }
 .credentials p { font-size: 12px; line-height: 1.8; color: var(--snap-muted); }
 .credentials details { border-top: 1px solid var(--snap-line); margin-top: 22px; font-size: 13px; }

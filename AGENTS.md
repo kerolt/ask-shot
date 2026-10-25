@@ -2,22 +2,22 @@
 
 ## Project structure
 
-Snap-Solver 2 is an Electron desktop companion and a LAN phone web experience. `desktop/main.cjs` owns lifecycle and narrow IPC, `native.cjs` owns screen capture, `pairing.cjs` owns device credentials, and `gateway.cjs` authenticates and proxies phone traffic. The unmodified Open WebUI 0.12.2 wheel runs on loopback through `runtime/launch.py`.
+Snap-Solver 2 is an Electron desktop companion and a LAN phone web experience. `desktop/main.ts` owns lifecycle and narrow IPC, `native.ts` owns screen capture, `pairing.ts` owns device credentials, and `gateway.ts` authenticates and proxies phone traffic. The unmodified Open WebUI 0.12.2 wheel runs on loopback through `runtime/launch.py`.
 
 `desktop/ui/` contains the connection window. `web/` contains pairing, provider setup, and an additive screenshot attachment extension for the upstream chat UI. Model catalog and prompt seeds live in `config/`. Do not rebuild a parallel chat state machine or provider SDK layer.
 
 ## Commands
 
-- `npm ci && npm run setup`: install Node dependencies and isolated Python 3.12 runtime.
-- `npm start`: open the real desktop App.
-- `npm run check`: syntax and catalog validation.
+- `npm ci && npm run setup`: install Node dependencies and isolated Python 3.12 runtime. Node 22.18+ is required.
+- `npm start`: build browser assets and open the real desktop App.
+- `npm run check`: `tsc --noEmit`, browser build, and catalog validation.
 - `npm test`: offline pairing / gateway tests.
 - `npx playwright install chromium webkit && npm run test:ui`: actual upstream UI against a local mock provider.
 - `npm run test:desktop`: isolated Electron launch, native capture, close-to-tray check.
 
 ## Implementation
 
-Use small CommonJS modules and plain browser modules. The screenshot button appends an image to the current upstream composer, never automatically submits and never replaces previous attachments. Region selection is optional. Keep primary screens visual and concise; reveal configuration details only when requested.
+Use small ESM TypeScript modules with explicit `.ts` import specifiers. Node and Electron execute them directly; browser sources under `web/` and `desktop/ui/` are bundled by esbuild into gitignored `.js` files. Never add `.cjs`, `.mjs`, `.cts` or `.mts` files. The screenshot button appends an image to the current upstream composer, never automatically submits and never replaces previous attachments. Region selection is optional. Keep primary screens visual and concise; reveal configuration details only when requested.
 
 Keep Open WebUI fixed at one explicitly tested version. `runtime/requirements-slim.txt` is the upstream dependency source; `runtime/requirements.lock` pins transitive packages with platform markers. Regenerate it deliberately after a dependency upgrade and rerun the browser integration checks.
 

@@ -1,5 +1,7 @@
-const { contextBridge, ipcRenderer } = require("electron");
-contextBridge.exposeInMainWorld("snap", {
+import { contextBridge, ipcRenderer } from "electron";
+import type { SnapBridge } from "../shared/contracts.ts";
+
+const bridge: SnapBridge = {
   state: () => ipcRenderer.invoke("snap:state"),
   refreshCode: () => ipcRenderer.invoke("snap:refresh-code"),
   selectNetwork: (address) => ipcRenderer.invoke("snap:network", address),
@@ -10,4 +12,6 @@ contextBridge.exposeInMainWorld("snap", {
   copyAddress: () => ipcRenderer.invoke("snap:copy"),
   openPhonePreview: () => ipcRenderer.invoke("snap:preview"),
   quit: () => ipcRenderer.invoke("snap:quit"),
-});
+};
+
+contextBridge.exposeInMainWorld("snap", bridge);

@@ -1,9 +1,15 @@
-const { test, expect } = require("@playwright/test");
-const path = require("node:path");
-const fs = require("node:fs");
-const os = require("node:os");
-const { createFixture } = require("../fixture.cjs");
-let fixture, directory;
+import { expect, test } from "@playwright/test";
+import type { Request } from "@playwright/test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createFixture } from "../fixture.ts";
+import type { Fixture, MessagePart } from "../fixture.ts";
+import type { ProvidersInfo } from "../../shared/contracts.ts";
+
+let fixture: Fixture;
+let directory: string;
+
 test.beforeAll(async () => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-ui-"));
   fixture = await createFixture(directory);
@@ -12,14 +18,16 @@ test.afterAll(async () => {
   await fixture?.stop();
   if (directory) fs.rmSync(directory, { recursive: true, force: true });
 });
+
 test("真实 Open WebUI 手机流程：配对、截图、框选、流式回复、追问、停止与撤销", async ({
   page,
 }, testInfo) => {
-  const pageErrors = [];
-  const pendingModels = new Set();
+  const pageErrors: string[] = [];
+  const pendingModels = new Set<Request>();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/models") pendingModels.add(request);
+    if (new URL(request.url()).pathname === "/api/models")
+      pendingModels.add(request);
   });
   page.on("requestfinished", (request) => pendingModels.delete(request));
   page.on("requestfailed", (request) => pendingModels.delete(request));
@@ -79,14 +87,14 @@ test("真实 Open WebUI 手机流程：配对、截图、框选、流式回复�
   ).toBeVisible({ timeout: 45000 });
   await expect.poll(() => fixture.requests.length).toBe(1);
   const first = fixture.requests[0];
-  const parts = first.messages.flatMap((message) =>
+  const parts = (first.messages ?? []).flatMap((message) =>
     Array.isArray(message.content) ? message.content : [],
   );
   expect(
     parts.filter(
-      (part) =>
+      (part: MessagePart) =>
         part.type === "image_url" &&
-        part.image_url.url.startsWith("data:image/"),
+        part.image_url?.url.startsWith("data:image/"),
     ),
   ).toHaveLength(2);
   await expect(page.locator(".katex").first()).toBeVisible();
@@ -107,7 +115,7 @@ test("真实 Open WebUI 手机流程：配对、截图、框选、流式回复�
     page.getByText("前一轮的截图和对话上下文都保留了。", { exact: false }),
   ).toBeVisible();
   expect(
-    fixture.requests[1].messages.some(
+    fixture.requests[1].messages?.some(
       (message) => message.role === "assistant",
     ),
   ).toBe(true);
@@ -159,18 +167,26 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
     await expect(images).toHaveCount(count);
     await expect(page.locator("#snap-capture")).toBeEnabled();
   }
-  expect(fixture.captures.at(-1).displayId).toBe("2");
+  expect(fixture.captures.at(-1)?.displayId).toBe("2");
   await expect(page.locator("#snap-attachment-heading")).toContainText(
     "3 张待发送",
   );
   // A short viewport models the space available above a phone keyboard.
   // Pictures must scroll within the draft without pushing send off screen.
   await page.setViewportSize({ width: 390, height: 460 });
-  const reachableSend = () => page.locator("#send-message-button").evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return box.top >= 0 && box.bottom <= innerHeight && element.contains(hit);
-  });
+  const reachableSend = () =>
+    page.locator("#send-message-button").evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return (
+        box.top >= 0 &&
+        box.bottom <= innerHeight &&
+        element.contains(hit)
+      );
+    });
   await expect.poll(reachableSend).toBe(true);
   await page.locator(".snap-attachment").last().scrollIntoViewIfNeeded();
   await expect.poll(reachableSend).toBe(true);
@@ -178,15 +194,27 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
   // Safari may keep the layout viewport tall when the keyboard opens. Exercise
   // that separate visual-viewport event, not only a resized browser window.
   await page.evaluate(() => {
-    Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 460 });
-    window.visualViewport.dispatchEvent(new Event("resize"));
+    Object.defineProperty(window.visualViewport!, "height", {
+      configurable: true,
+      get: () => 460,
+    });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
   });
-  await expect.poll(async () => (await page.locator("#send-message-button").boundingBox()).y).toBeLessThan(420);
+  await expect
+    .poll(
+      async () =>
+        (await page.locator("#send-message-button").boundingBox())!.y,
+    )
+    .toBeLessThan(420);
   await page.evaluate(() => {
-    delete window.visualViewport.height;
-    window.visualViewport.dispatchEvent(new Event("resize"));
+    Reflect.deleteProperty(window.visualViewport!, "height");
+    window.visualViewport!.dispatchEvent(new Event("resize"));
   });
-  await expect(page.locator(".snap-start").getByText("Snap-Solver (Open WebUI)", { exact: false })).toBeVisible();
+  await expect(
+    page
+      .locator(".snap-start")
+      .getByText("Snap-Solver (Open WebUI)", { exact: false }),
+  ).toBeVisible();
   await expect(page.getByText("已登录。", { exact: true })).not.toBeVisible();
   expect(
     await page
@@ -196,7 +224,9 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
   await page.screenshot({
     path: "test-results/organized-" + testInfo.project.name + ".png",
   });
-  const original = await images.evaluateAll((nodes) => nodes.map((n) => n.src));
+  const original = await images.evaluateAll((nodes) =>
+    nodes.map((n) => (n as HTMLImageElement).src),
+  );
   await page
     .getByRole("button", { name: "显示图像预览", exact: true })
     .nth(1)
@@ -220,17 +250,18 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
     .click();
   await expect(images).toHaveCount(2);
   await expect(page.locator("#snap-capture")).toBeEnabled();
-  expect(await images.evaluateAll((nodes) => nodes.map((n) => n.src))).toEqual([
-    original[0],
-    original[2],
-  ]);
+  expect(
+    await images.evaluateAll((nodes) =>
+      nodes.map((n) => (n as HTMLImageElement).src),
+    ),
+  ).toEqual([original[0], original[2]]);
   await page.locator("#snap-undo").click();
   await expect(images).toHaveCount(3);
   await expect(page.locator("#snap-capture")).toBeEnabled();
   await expect(page.locator("#snap-toast")).toContainText("恢复到末尾");
-  const contents = [];
+  const contents: string[] = [];
   for (const image of await images.evaluateAll((nodes) =>
-    nodes.map((n) => n.src),
+    nodes.map((n) => (n as HTMLImageElement).src),
   )) {
     contents.push(
       (await (await page.request.get(image)).body()).toString("base64"),
@@ -248,11 +279,12 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
   expect(fixture.requests.length).toBe(before);
   await page.locator("#send-message-button").click();
   await expect.poll(() => fixture.requests.length).toBe(before + 1);
-  const sent = fixture.requests.at(-1).messages.at(-1).content;
+  const sent = fixture.requests.at(-1)?.messages?.at(-1)?.content;
+  if (!Array.isArray(sent)) throw new Error("模拟模型没有收到图片消息");
   expect(
     sent
-      .filter((p) => p.type === "image_url")
-      .map((p) => p.image_url.url.split(",")[1]),
+      .filter((part) => part.type === "image_url")
+      .map((part) => part.image_url?.url.split(",")[1]),
   ).toEqual(contents);
   await expect(
     page.getByRole("button", { name: "停止", exact: true }),
@@ -262,8 +294,9 @@ test("附件整理：多屏、编号、大图、删除与撤销，实际发送�
   await expect(page.locator("#snap-sidebar-settings")).toBeVisible();
   await expect(page.locator('#sidebar a[href="/workspace"]')).not.toBeVisible();
   await expect
-    .poll(async () =>
-      Math.round((await page.locator("#sidebar").boundingBox()).x),
+    .poll(
+      async () =>
+        Math.round((await page.locator("#sidebar").boundingBox())!.x),
     )
     .toBe(0);
   await page.screenshot({
@@ -278,8 +311,8 @@ test("截图未完成不能抢先发送，切换对话后不把截图加入新�
   await expect(page.locator("#snap-capture")).toBeEnabled();
   await page.locator("#chat-input").fill("正在编辑的问题");
   const before = fixture.requests.length;
-  let release;
-  const gate = new Promise((resolve) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route("**/snap/api/capture", async (route) => {
@@ -325,7 +358,7 @@ test("手机选图、附件上限与已保存草稿恢复", async ({ page }) => 
   const before = fixture.requests.length;
   await page.route("**/snap/api/status", async (route) => {
     const response = await route.fetch();
-    const status = await response.json();
+    const status = (await response.json()) as Record<string, unknown>;
     await route.fulfill({ response, json: { ...status, maxImages: 2 } });
   });
   await page.goto(fixture.pairingUrl);
@@ -334,8 +367,10 @@ test("手机选图、附件上限与已保存草稿恢复", async ({ page }) => 
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=",
     "base64",
   );
-  const file = (name) => ({ name, mimeType: "image/png", buffer: png });
-  const chooseImages = async (files) => {
+  const file = (name: string) => ({ name, mimeType: "image/png", buffer: png });
+  const chooseImages = async (
+    files: Array<{ name: string; mimeType: string; buffer: Buffer }>,
+  ) => {
     const opened = page.waitForEvent("filechooser");
     await page.locator("#snap-upload").click();
     await (await opened).setFiles(files);
@@ -388,7 +423,10 @@ test("裁剪策略覆盖旧开关，但保留已连接的模型", async () => {
     },
   });
   await fixture.runtime.applyProductScope();
-  const config = await fixture.runtime.request("/api/config");
+  const config = await fixture.runtime.request<{
+    features: Record<string, boolean>;
+    file: { max_count: number };
+  }>("/api/config");
   for (const key of [
     "enable_folders",
     "enable_image_generation",
@@ -423,17 +461,153 @@ test("手机模型设置按需展开，保存保留密钥且不会调用模型",
   });
   await page.locator("#save").click();
   await expect(page.locator("#chat-input")).toBeVisible();
-  const data = await (
+  const data = (await (
     await page.request.get(fixture.url + "/snap/api/providers")
-  ).json();
+  ).json()) as {
+    providers: Array<{ id: string; configured: boolean }>;
+  };
   expect(
-    data.providers.find((provider) => provider.id === "alibaba").configured,
+    data.providers.find((provider) => provider.id === "alibaba")?.configured,
   ).toBe(true);
   expect(JSON.stringify(data)).not.toContain("test-only-never-real");
   expect(fixture.requests).toHaveLength(before);
 });
+test("自定义端点与模型名可以用于对话，移除后一并清理", async ({
+  page,
+}, testInfo) => {
+  let customId = "";
+  try {
+    await page.goto(fixture.pairingUrl);
+    await expect(page.locator("#chat-input")).toBeVisible();
+    await page.goto(fixture.url + "/snap/models");
+    await expect(page.locator(".provider-button")).toHaveCount(6);
+    await page.locator("#add-custom").click();
+    await expect(page.locator("#custom-form")).toBeVisible();
+    await expect(page.locator("#provider-form")).toBeHidden();
+    await page.locator("#custom-name").fill("实验室");
+    await page.locator("#custom-base-url").fill(fixture.providerUrl);
+    await page.locator("#custom-api-key").fill("test-only-never-real");
+    await page
+      .locator("#custom-models")
+      .fill("custom-vision-model\nsecond-model");
+    await page.screenshot({
+      path: "test-results/custom-sheet-" + testInfo.project.name + ".png",
+    });
+    await page.locator("#custom-save").click();
+    await expect(page.locator("#chat-input")).toBeVisible();
+    const data = (await (
+      await page.request.get(fixture.url + "/snap/api/providers")
+    ).json()) as ProvidersInfo;
+    const custom = data.providers.find((provider) => provider.custom);
+    expect(custom).toMatchObject({
+      name: "实验室",
+      models: ["custom-vision-model", "second-model"],
+      baseUrl: fixture.providerUrl,
+      configured: true,
+      apiType: "chat",
+    });
+    expect(JSON.stringify(data)).not.toContain("test-only-never-real");
+    if (!custom) throw new Error("没有保存自定义服务");
+    customId = custom.id;
+    await fixture.runtime.saveProvider("custom", {
+      name: "实验室",
+      baseUrl: fixture.providerUrl,
+      apiKey: "",
+      apiType: "chat",
+      models: ["custom-vision-model", "second-model"],
+    });
+    const repeated = (await (
+      await page.request.get(fixture.url + "/snap/api/providers")
+    ).json()) as ProvidersInfo;
+    expect(repeated.providers.filter((provider) => provider.custom)).toHaveLength(
+      1,
+    );
+    expect(repeated.providers.find((provider) => provider.custom)?.id).toBe(
+      custom.id,
+    );
+    await page.getByRole("button", { name: /^已选择：/ }).click();
+    await expect(
+      page.getByText("custom-vision-model", { exact: true }),
+    ).toBeVisible();
+    await page.getByText("custom-vision-model", { exact: true }).click();
+    await page.locator("#chat-input").fill("自定义端点测试");
+    const before = fixture.requests.length;
+    await page.locator("#send-message-button").click();
+    await expect.poll(() => fixture.requests.length).toBe(before + 1);
+    expect(fixture.requests.at(-1)?.model).toBe("custom-vision-model");
+    await expect(
+      page.getByText(/截图已收到|答案仍然是|追问已收到/).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "停止", exact: true }),
+    ).not.toBeVisible();
+    await page.goto(fixture.url + "/snap/models");
+    await expect(page.locator(".provider-button")).toHaveCount(7);
+    await expect(page.locator("#add-custom")).toContainText("自定义服务");
+    await page.locator('[data-id="' + custom.id + '"]').click();
+    await expect(page.locator("#custom-name")).toHaveValue("实验室");
+    await expect(page.locator("#custom-models")).toHaveValue(
+      "custom-vision-model\nsecond-model",
+    );
+    await page.screenshot({
+      path: "test-results/custom-edit-" + testInfo.project.name + ".png",
+    });
+    await page
+      .locator("#custom-models")
+      .fill("custom-vision-model\nthird-model");
+    await page.locator("#custom-save").click();
+    await expect(page.locator("#chat-input")).toBeVisible();
+    const updated = (await (
+      await page.request.get(fixture.url + "/snap/api/providers")
+    ).json()) as ProvidersInfo;
+    expect(
+      updated.providers.find((provider) => provider.id === custom.id)?.models,
+    ).toEqual(["custom-vision-model", "third-model"]);
+    const stored = await fixture.runtime.request<{
+      OPENAI_API_KEYS: string[];
+    }>("/openai/config");
+    expect(stored.OPENAI_API_KEYS).toContain("test-only-never-real");
+    const updatedModels = await fixture.runtime.request<{
+      data: Array<{ id: string }>;
+    }>("/api/models");
+    expect(
+      updatedModels.data.some(
+        (model) => model.id === custom.id + ".third-model",
+      ),
+    ).toBe(true);
+    expect(
+      updatedModels.data.some(
+        (model) => model.id === custom.id + ".second-model",
+      ),
+    ).toBe(false);
+    await page.goto(fixture.url + "/snap/models");
+    await page.locator('[data-id="' + custom.id + '"]').click();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.locator("#custom-remove").click();
+    await expect(page.locator("#chat-input")).toBeVisible();
+    const after = (await (
+      await page.request.get(fixture.url + "/snap/api/providers")
+    ).json()) as ProvidersInfo;
+    expect(after.providers.some((provider) => provider.custom)).toBe(false);
+    const models = await fixture.runtime.request<{
+      data: Array<{ id: string }>;
+    }>("/api/models");
+    expect(
+      models.data.some((model) => model.id.startsWith(custom.id + ".")),
+    ).toBe(false);
+    await page.goto(fixture.url + "/snap/models");
+    await expect(page.locator(".provider-button")).toHaveCount(6);
+  } finally {
+    if (customId)
+      await fixture.runtime
+        .saveProvider(customId, { remove: true })
+        .catch(() => undefined);
+  }
+});
 test("OpenAI Responses 多模态协议转换与提示词初始化", async () => {
-  const prompts = await fixture.runtime.request("/api/v1/prompts/");
+  const prompts = await fixture.runtime.request<Array<{ command: string }>>(
+    "/api/v1/prompts/",
+  );
   expect(prompts.some((prompt) => prompt.command === "/snap-a_default")).toBe(
     true,
   );
@@ -444,38 +618,47 @@ test("OpenAI Responses 多模态协议转换与提示词初始化", async () => 
   await fixture.runtime.request("/api/models");
   const png =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=";
-  const result = await fixture.runtime.request("/openai/chat/completions", {
-    method: "POST",
-    body: {
-      model: "openai.gpt-6.1-sol",
-      stream: false,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "测试" },
-            { type: "image_url", image_url: { url: png } },
-          ],
-        },
-      ],
+  const result = await fixture.runtime.request<Record<string, unknown>>(
+    "/openai/chat/completions",
+    {
+      method: "POST",
+      body: {
+        model: "openai.gpt-6.1-sol",
+        stream: false,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "测试" },
+              { type: "image_url", image_url: { url: png } },
+            ],
+          },
+        ],
+      },
     },
-  });
+  );
   expect(JSON.stringify(result)).toContain("Responses 多模态转换已验证");
-  const sent = fixture.requests.at(-1);
+  const sent = fixture.requests.at(-1)!;
   expect(sent.model).toBe("gpt-6.1-sol");
   expect(
-    sent.input[0].content.some(
+    sent.input?.[0].content.some(
       (part) => part.type === "input_image" && part.image_url === png,
     ),
   ).toBe(true);
 });
-test("窄屏操作可见，权限、暂停、断连和恢复都有明确状态", async ({ page }, testInfo) => {
+test("窄屏操作可见，权限、暂停、断连和恢复都有明确状态", async ({
+  page,
+}, testInfo) => {
   const before = fixture.requests.length;
-  let override = {}, disconnected = false;
+  let override: Record<string, unknown> = {},
+    disconnected = false;
   await page.route("**/snap/api/status", async (route) => {
     if (disconnected) return route.abort("connectionrefused");
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), ...override } });
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), ...override },
+    });
   });
   await page.goto(fixture.pairingUrl);
   await expect(page.locator("#snap-capture")).toBeEnabled();
@@ -486,25 +669,53 @@ test("窄屏操作可见，权限、暂停、断连和恢复都有明确状态",
   await expect(page.getByText("已登录。", { exact: true })).not.toBeVisible();
   // Test actual hit targets: text labels must not push actions off screen or
   // let the connection indicator cover the native navigation.
-  for (const id of ["snap-capture", "snap-crop", "snap-upload", "snap-models", "snap-display", "send-message-button", "sidebar-toggle-button"]) {
+  for (const id of [
+    "snap-capture",
+    "snap-crop",
+    "snap-upload",
+    "snap-models",
+    "snap-display",
+    "send-message-button",
+    "sidebar-toggle-button",
+  ]) {
     const control = page.locator("#" + id);
     await expect(control).toBeVisible();
     const reachable = await control.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return box.x >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && element.contains(hit);
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return (
+        box.x >= 0 &&
+        box.right <= innerWidth &&
+        box.top >= 0 &&
+        box.bottom <= innerHeight &&
+        element.contains(hit)
+      );
     });
-    expect(reachable, id + " should be within the screen and unobscured").toBe(true);
+    expect(reachable, id + " should be within the screen and unobscured").toBe(
+      true,
+    );
   }
-  await page.screenshot({ path: "test-results/narrow-" + testInfo.project.name + ".png" });
-  const heartbeat = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.screenshot({
+    path: "test-results/narrow-" + testInfo.project.name + ".png",
+  });
+  const heartbeat = () =>
+    page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
   override = { permission: "denied" };
   await heartbeat();
   await expect(page.locator("#snap-connection")).toHaveText("截屏未授权");
-  await expect(page.locator("#snap-composer-hint")).toContainText("开启截屏权限");
+  await expect(page.locator("#snap-composer-hint")).toContainText(
+    "开启截屏权限",
+  );
   await expect(page.locator("#snap-capture")).toBeDisabled();
   await expect(page.locator("#snap-upload")).toBeEnabled();
-  await page.screenshot({ path: "test-results/permission-" + testInfo.project.name + ".png" });
+  await page.screenshot({
+    path: "test-results/permission-" + testInfo.project.name + ".png",
+  });
   override = { paused: true };
   await heartbeat();
   await expect(page.locator("#snap-connection")).toHaveText("手机访问已暂停");
@@ -524,7 +735,10 @@ test("窄屏操作可见，权限、暂停、断连和恢复都有明确状态",
   await expect(page.locator("#snap-capture")).toBeDisabled();
   disconnected = false;
   override = {};
-  await page.locator("#snap-composer-hint").getByRole("button", { name: "重试" }).click();
+  await page
+    .locator("#snap-composer-hint")
+    .getByRole("button", { name: "重试" })
+    .click();
   await expect(page.locator("#snap-capture")).toBeEnabled();
   await expect(page.locator("#snap-composer-hint")).toBeHidden();
   await expect(page.locator("#chat-input")).toHaveText("这张图里的问题");
@@ -532,32 +746,49 @@ test("窄屏操作可见，权限、暂停、断连和恢复都有明确状态",
   let modelListFailed = true;
   await page.route("**/snap/api/available-models", async (route) => {
     if (!modelListFailed) return route.continue();
-    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "暂时无法读取模型列表" }) });
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "暂时无法读取模型列表" }),
+    });
   });
   await page.reload();
-  await expect(page.locator("#snap-composer-hint")).toContainText("模型列表未加载");
+  await expect(page.locator("#snap-composer-hint")).toContainText(
+    "模型列表未加载",
+  );
   await expect(page.locator("#snap-capture")).toBeDisabled();
   modelListFailed = false;
-  await page.locator("#snap-composer-hint").getByRole("button", { name: "重试" }).click();
+  await page
+    .locator("#snap-composer-hint")
+    .getByRole("button", { name: "重试" })
+    .click();
   await expect(page.locator("#snap-capture")).toBeEnabled();
   await expect(page.locator("#snap-composer-hint")).toBeHidden();
   await expect(page.locator("#snap-toast")).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: "test-results/phone-labels-" + testInfo.project.name + ".png" });
+  await page.screenshot({
+    path: "test-results/phone-labels-" + testInfo.project.name + ".png",
+  });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.locator("#snap-models").click();
   await expect(page.locator(".provider-button")).toHaveCount(6);
   await expect(page.locator('[data-id="alibaba"]')).toContainText("密钥已存");
-  await page.screenshot({ path: "test-results/models-narrow-" + testInfo.project.name + ".png" });
+  await page.screenshot({
+    path: "test-results/models-narrow-" + testInfo.project.name + ".png",
+  });
   await page.locator('[data-id="alibaba"]').click();
   await expect(page.locator("#provider-dialog")).toBeVisible();
-  await page.screenshot({ path: "test-results/model-sheet-narrow-" + testInfo.project.name + ".png" });
+  await page.screenshot({
+    path: "test-results/model-sheet-narrow-" + testInfo.project.name + ".png",
+  });
   await page.getByRole("button", { name: "关闭模型设置" }).click();
   await expect(page.locator("#provider-dialog")).toBeHidden();
   expect(fixture.requests.length).toBe(before);
 });
 
-test("暂停或启动失败时刷新显示等待页，恢复后回到原页面", async ({ page }, testInfo) => {
+test("暂停或启动失败时刷新显示等待页，恢复后回到原页面", async ({
+  page,
+}, testInfo) => {
   const before = fixture.requests.length;
   await page.goto(fixture.pairingUrl);
   await expect(page.locator("#chat-input")).toBeVisible();
@@ -566,9 +797,11 @@ test("暂停或启动失败时刷新显示等待页，恢复后回到原页面",
   try {
     fixture.gateway.pause(true);
     const paused = await page.reload();
-    expect(paused.status()).toBe(423);
+    expect(paused?.status()).toBe(423);
     await expect(page.locator("#connection-state")).toHaveText("手机访问已暂停");
-    await page.screenshot({ path: "test-results/paused-page-" + testInfo.project.name + ".png" });
+    await page.screenshot({
+      path: "test-results/paused-page-" + testInfo.project.name + ".png",
+    });
     fixture.gateway.pause(false);
     await page.getByRole("button", { name: "重新检查" }).click();
     await expect(page.locator(".provider-button")).toHaveCount(6);
@@ -576,7 +809,7 @@ test("暂停或启动失败时刷新显示等待页，恢复后回到原页面",
     fixture.runtime.ready = false;
     fixture.runtime.error = "模拟启动失败";
     const failed = await page.goto(fixture.url + "/");
-    expect(failed.status()).toBe(503);
+    expect(failed?.status()).toBe(503);
     await expect(page.locator("#connection-state")).toHaveText("电脑启动失败");
     fixture.runtime.error = "";
     await page.getByRole("button", { name: "重新检查" }).click();

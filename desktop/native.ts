@@ -1,29 +1,23 @@
-const os = require("node:os");
+import {
+  clipboard,
+  desktopCapturer,
+  screen,
+  shell,
+  systemPreferences,
+} from "electron";
+import type { CapturedImage, DisplayInfo } from "../shared/contracts.ts";
+import type { NativeAdapter } from "./contracts.ts";
 
-function addresses() {
-  return Object.entries(os.networkInterfaces())
-    .flatMap(([name, entries]) =>
-      (entries || [])
-        .filter((item) => item.family === "IPv4" && !item.internal)
-        .map((item) => ({ name, address: item.address })),
-    )
-    .sort(
-      (a, b) =>
-        Number(/utun|docker|vmnet|vEthernet|bridge/i.test(a.name)) -
-        Number(/utun|docker|vmnet|vEthernet|bridge/i.test(b.name)),
-    );
-}
-
-function createNative(electron) {
-  const { desktopCapturer, screen, systemPreferences, shell, clipboard } =
-    electron;
+export function createNative(): NativeAdapter {
   let capturing = false;
-  function permission() {
+
+  function permission(): string {
     return process.platform === "darwin"
       ? systemPreferences.getMediaAccessStatus("screen")
       : "granted";
   }
-  function displays() {
+
+  function displays(): DisplayInfo[] {
     const primary = screen.getPrimaryDisplay().id;
     return screen.getAllDisplays().map((item, index) => ({
       id: String(item.id),
@@ -33,10 +27,14 @@ function createNative(electron) {
       primary: item.id === primary,
     }));
   }
-  async function capture(displayId) {
+
+  async function capture(displayId?: string): Promise<CapturedImage> {
     if (capturing) throw new Error("正在截屏，请稍候");
     capturing = true;
     try {
+      if (permission() !== "granted") {
+        throw new Error("请在电脑 App 中开启屏幕录制权限，然后重启 App");
+      }
       const display =
         screen
           .getAllDisplays()
@@ -57,9 +55,6 @@ function createNative(electron) {
           height: Math.round(display.size.height * display.scaleFactor * scale),
         },
       });
-      if (permission() !== "granted") {
-        throw new Error("请在电脑 App 中开启屏幕录制权限，然后重启 App");
-      }
       const source = sources.find(
         (item) => item.display_id === String(display.id),
       );
@@ -78,6 +73,7 @@ function createNative(electron) {
       capturing = false;
     }
   }
+
   return {
     permission,
     displays,
@@ -89,9 +85,8 @@ function createNative(electron) {
         );
       }
     },
-    copy(text) {
+    copy(text: string) {
       clipboard.writeText(String(text));
     },
   };
 }
-module.exports = { createNative, addresses };

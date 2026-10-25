@@ -1,27 +1,29 @@
-const {
+import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
-  Tray,
   nativeImage,
   shell,
-  dialog,
-} = require("electron");
-const electron = require("electron");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
-const { Runtime } = require("./runtime.cjs");
-const { Gateway } = require("./gateway.cjs");
-const { createNative, addresses } = require("./native.cjs");
-const ROOT = path.resolve(__dirname, "..");
-const page = path.join(__dirname, "ui/index.html");
-let window,
-  tray,
-  runtime,
-  gateway,
-  quitting = false,
-  shutDown = false;
+  Tray,
+} from "electron";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import type { ConnectionState } from "../shared/contracts.ts";
+import { Gateway } from "./gateway.ts";
+import { createNative } from "./native.ts";
+import { addresses } from "./network.ts";
+import { Runtime } from "./runtime.ts";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const page = path.join(import.meta.dirname, "ui/index.html");
+let window: BrowserWindow | undefined;
+let tray: Tray | null = null;
+let runtime: Runtime | undefined;
+let gateway: Gateway | undefined;
+let quitting = false;
+let shutDown = false;
 
 app.setName("Snap-Solver");
 if (process.env.SNAP_DATA_DIR)
@@ -36,21 +38,34 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(start)
-    .catch((error) => {
-      dialog.showErrorBox("无法启动 Snap-Solver", error.message);
+    .catch((error: unknown) => {
+      dialog.showErrorBox(
+        "无法启动 Snap-Solver",
+        error instanceof Error ? error.message : String(error),
+      );
       app.quit();
     });
 }
 
-async function start() {
-  const native = createNative(electron);
-  runtime = new Runtime(app.getPath("userData"), {
+async function start(): Promise<void> {
+  const native = createNative();
+  const runtimeInstance = new Runtime(app.getPath("userData"), {
     legacyDirectory:
       process.env.SNAP_LEGACY_DIR || path.join(ROOT, ".snapsolver"),
   });
-  gateway = new Gateway(app.getPath("userData"), native, runtime);
-  await gateway.start(Number(process.env.SNAP_PORT || 0));
-  function handle(channel, callback) {
+  runtime = runtimeInstance;
+  const gatewayInstance = new Gateway(
+    app.getPath("userData"),
+    native,
+    runtimeInstance,
+  );
+  gateway = gatewayInstance;
+  await gatewayInstance.start(Number(process.env.SNAP_PORT || 0));
+
+  function handle<T>(
+    channel: string,
+    callback: (...args: any[]) => T,
+  ): void {
     ipcMain.handle(channel, (event, ...args) => {
       if (
         event.sender !== window?.webContents ||
@@ -61,27 +76,32 @@ async function start() {
       return callback(...args);
     });
   }
-  const connectionState = async () => ({
-    ...(await gateway.state()),
+
+  const connectionState = async (): Promise<ConnectionState> => ({
+    ...(await gatewayInstance.state()),
+    appName: app.getName(),
     backgroundAvailable: Boolean(tray),
   });
   handle("snap:state", connectionState);
   handle("snap:refresh-code", () => {
-    gateway.pairing.rotate();
+    gatewayInstance.pairing.rotate();
     return connectionState();
   });
-  handle("snap:network", (address) => {
-    if (!addresses().some((item) => item.address === address))
+  handle("snap:network", (address: unknown) => {
+    if (
+      typeof address !== "string" ||
+      !addresses().some((item) => item.address === address)
+    )
       throw new Error("网络地址已失效，请刷新");
-    gateway.selectedAddress = address;
+    gatewayInstance.selectedAddress = address;
     return connectionState();
   });
-  handle("snap:revoke", (id) => {
-    gateway.revoke(String(id));
+  handle("snap:revoke", (id: unknown) => {
+    gatewayInstance.revoke(String(id));
     return connectionState();
   });
-  handle("snap:pause", (value) => {
-    gateway.pause(value);
+  handle("snap:pause", (value: unknown) => {
+    gatewayInstance.pause(value);
     return connectionState();
   });
   handle("snap:permission", () => native.openPermission());
@@ -89,13 +109,16 @@ async function start() {
     const result = await native.capture();
     return { width: result.width, height: result.height };
   });
-  handle("snap:copy", async () => native.copy((await gateway.state()).baseUrl));
+  handle("snap:copy", async () =>
+    native.copy((await gatewayInstance.state()).baseUrl),
+  );
   handle("snap:preview", async () => {
-    const state = await gateway.state();
+    const state = await gatewayInstance.state();
     await shell.openExternal(state.pairingUrl);
   });
   handle("snap:quit", () => app.quit());
-  window = new BrowserWindow({
+
+  const mainWindow = new BrowserWindow({
     title: "Snap-Solver",
     width: 860,
     height: 740,
@@ -105,31 +128,34 @@ async function start() {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
+      preload: path.join(import.meta.dirname, "preload.ts"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
     },
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  window.webContents.on("will-navigate", (event) => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler(
+  window = mainWindow;
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event) =>
+    event.preventDefault(),
+  );
+  mainWindow.webContents.session.setPermissionRequestHandler(
     (_webContents, _permission, callback) => callback(false),
   );
-  window.on("close", (event) => {
+  mainWindow.on("close", (event) => {
     if (!quitting && tray) {
       event.preventDefault();
-      window.hide();
+      mainWindow.hide();
     }
   });
-  await window.loadFile(page);
-  window.show();
+  await mainWindow.loadFile(page);
+  mainWindow.show();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: "Snap-Solver",
         submenu: [
-          { label: "显示连接窗口", click: () => window.show() },
+          { label: "显示连接窗口", click: () => mainWindow.show() },
           { type: "separator" },
           { role: "quit", label: "退出 Snap-Solver" },
         ],
@@ -142,7 +168,7 @@ async function start() {
     // nativeImage accepts bitmap/PNG, not SVG. Draw a small template bitmap so
     // the tray remains visible on both platforms and at Retina scale.
     const pixels = Buffer.alloc(44 * 44 * 4);
-    const rectangles = [
+    const rectangles: Array<[number, number, number, number]> = [
       [6, 6, 10, 4],
       [6, 6, 4, 10],
       [28, 6, 10, 4],
@@ -174,21 +200,23 @@ async function start() {
     tray.setToolTip("Snap-Solver · 手机连接服务");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "打开 Snap-Solver", click: () => window.show() },
+        { label: "打开 Snap-Solver", click: () => mainWindow.show() },
         { label: "退出", click: () => app.quit() },
       ]),
     );
-    tray.on("click", () => window.show());
+    tray.on("click", () => mainWindow.show());
   } catch {
     tray = null; /* Without a tray, closing the window quits normally. */
   }
   try {
-    await runtime.start();
+    await runtimeInstance.start();
   } catch (error) {
-    runtime.error = error.message;
-    await runtime.stop();
+    runtimeInstance.error =
+      error instanceof Error ? error.message : String(error);
+    await runtimeInstance.stop();
   }
 }
+
 app.on("activate", () => window?.show());
 app.on("window-all-closed", () => {
   if (!tray) app.quit();
@@ -203,5 +231,5 @@ app.on("before-quit", (event) => {
     app.quit();
   });
 });
-for (const signal of ["SIGINT", "SIGTERM"])
+for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.on(signal, () => app.quit());
