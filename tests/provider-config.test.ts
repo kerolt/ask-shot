@@ -55,27 +55,27 @@ test("目录服务保存密钥与地址，移除后回到未配置状态", (t) =
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const store = new ProviderStore(directory);
   assert.equal(
-    store.info().providers.find((p) => p.id === "alibaba")?.configured,
+    store.info().providers.find((p) => p.id === "deepseek")?.configured,
     false,
   );
-  store.save("alibaba", {
+  store.save("deepseek", {
     apiKey: " sk-test ",
-    baseUrl: "https://dashproxy.example/compatible-mode/v1",
+    baseUrl: "https://dsproxy.example/v1",
   });
-  const alibaba = store.info().providers.find((p) => p.id === "alibaba")!;
-  assert.equal(alibaba.configured, true);
-  assert.equal(alibaba.baseUrl, "https://dashproxy.example/compatible-mode/v1");
-  assert.equal(store.entry("alibaba")?.apiKey, "sk-test");
-  store.save("alibaba", {
+  const deepseek = store.info().providers.find((p) => p.id === "deepseek")!;
+  assert.equal(deepseek.configured, true);
+  assert.equal(deepseek.baseUrl, "https://dsproxy.example/v1");
+  assert.equal(store.entry("deepseek")?.apiKey, "sk-test");
+  store.save("deepseek", {
     apiKey: "",
-    baseUrl: "https://dashproxy.example/compatible-mode/v1",
+    baseUrl: "https://dsproxy.example/v1",
     remove: true,
   });
   assert.equal(
-    store.info().providers.find((p) => p.id === "alibaba")?.configured,
+    store.info().providers.find((p) => p.id === "deepseek")?.configured,
     false,
   );
-  assert.equal(store.entry("alibaba")?.apiKey, "");
+  assert.equal(store.entry("deepseek")?.apiKey, "");
 });
 
 test("自定义服务创建、去重、编辑与移除，配置在重启后恢复", (t) => {
@@ -126,28 +126,28 @@ test("旧版密钥与中转地址只读导入一次，本机保存优先", (t) =
   fs.mkdirSync(legacy, { recursive: true });
   fs.writeFileSync(
     path.join(legacy, "api_keys.json"),
-    JSON.stringify({ OpenaiApiKey: "legacy-openai-key" }),
+    JSON.stringify({ DeepseekApiKey: "legacy-deepseek-key" }),
   );
   fs.writeFileSync(
     path.join(legacy, "proxy_api.json"),
     JSON.stringify({
       enabled: true,
-      apis: { openai: "https://proxy.example/v1" },
+      apis: { deepseek: "https://proxy.example/v1" },
     }),
   );
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const store = new ProviderStore(path.join(directory, "data"), {
     legacyDirectory: legacy,
   });
-  assert.equal(store.entry("openai")?.apiKey, "legacy-openai-key");
-  assert.equal(store.entry("openai")?.baseUrl, "https://proxy.example/v1");
+  assert.equal(store.entry("deepseek")?.apiKey, "legacy-deepseek-key");
+  assert.equal(store.entry("deepseek")?.baseUrl, "https://proxy.example/v1");
   // 再次构造（模拟重启）时不会再覆盖已保存配置
-  store.save("openai", {
+  store.save("deepseek", {
     apiKey: "new-key",
-    baseUrl: "https://api.openai.com/v1",
+    baseUrl: "https://api.deepseek.com/v1",
   });
   const reopened = new ProviderStore(path.join(directory, "data"), {
     legacyDirectory: legacy,
   });
-  assert.equal(reopened.entry("openai")?.apiKey, "new-key");
+  assert.equal(reopened.entry("deepseek")?.apiKey, "new-key");
 });

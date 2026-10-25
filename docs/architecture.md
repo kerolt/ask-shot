@@ -41,20 +41,17 @@ HTTP 局域网链路没有传输加密，不提供公网反向代理部署方案
 
 ## 模型目录与协议
 
-内置模型以 `厂商.型号` 作为内部 ID，自定义服务为 `custom-xxxxxxxx.型号`。协议由聊天层统一处理：
+内置模型以 `厂商.型号` 作为内部 ID，自定义服务为 `custom-xxxxxxxx.型号`。协议由聊天层统一处理。内置目录只保留 DeepSeek 一家，其余模型一律通过自定义服务接入：
 
-| 服务      | 型号系列                                             | 接口                               |
-| --------- | ---------------------------------------------------- | ---------------------------------- |
-| OpenAI    | GPT-6.1 Sol / GPT-6 Astra / GPT-6 Luna               | Responses                          |
-| Anthropic | Claude Sonnet 5.5 / Opus 5.5 / Fable 5.1 / Haiku 5.5 | OpenAI compatible Chat Completions |
-| Google    | Gemini 3.8 Flash / 3.5 Flash Lite                    | OpenAI compatibility endpoint      |
-| 阿里      | Qwen 3.8 Max / 3.8 Flash / 3.7 Plus                  | DashScope compatible endpoint      |
-| 字节      | Doubao Seed 2.1 Pro / Lite / Turbo                   | Ark v3                             |
-| Moonshot  | Kimi K3                                              | Chat Completions                   |
+| 服务     | 型号系列                     | 接口             |
+| -------- | ---------------------------- | ---------------- |
+| DeepSeek | DeepSeek Chat / DeepSeek Reasoner | Chat Completions |
+
+自定义服务在手机「模型设置」页填写：API 基础地址、可选密钥、接口协议（Chat Completions 或 Responses），以及每行一个的模型名；聊天层按 OpenAI 兼容协议转发，具体可用型号取决于服务端账户权限。
 
 这是截图对话集成，没有承诺每家原生 API 的全部思考、工具、实时音视频能力。模型有图像输入能力也不代表特定账户有访问权限。
 
-核验日期为 2026-10-16，来源：[OpenAI](https://developers.openai.com/api/docs/models)、[Anthropic](https://platform.claude.com/docs/en/models/overview)、[Google](https://ai.google.dev/gemini-api/docs/models)、[阿里云](https://help.aliyun.com/zh/model-studio/vision-model/)、[火山方舟](https://docs.volcengine.com/docs/ark/model-list)、[Kimi](https://www.kimi.com/help/kimi-api/api-overview)。精确 ID 以 `config/providers.json` 为准。
+核验日期为 2026-10-25，来源：[DeepSeek API Docs](https://api-docs.deepseek.com/)。精确 ID 以 `config/providers.json` 为准。
 
 首次初始化从环境变量或旧 `.snapsolver/` 只读导入密钥与中转地址，写入迁移结果；已有保存不覆盖。模型连接修改为同步校验 + 落盘，避免多手机同时保存导致配置丢失。自定义服务以 `custom-` 前缀 + 8 位随机十六进制值标识，按地址与模型名去重；移除服务同时清理其模型，聊天记录保留。
 

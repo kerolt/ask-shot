@@ -51,7 +51,7 @@ npm run package:mac
 
 ## 聊天与模型
 
-聊天运行层内置在 App 里（Electron 主进程）：Vercel AI SDK 做 OpenAI 兼容流式转发，`node:sqlite` 存对话与消息，不依赖 Docker 或外部服务。2026-10-16 按官方目录整理了 6 家服务、16 款支持图像输入的模型：OpenAI、Anthropic、Google、通义千问、豆包、Kimi。型号、协议及来源见 [模型目录](config/providers.json) 和 [架构说明](docs/architecture.md)。自定义服务使用 OpenAI 兼容接口（Chat Completions 或 Responses），模型名由你填写；具体可用性取决于账户权限。
+聊天运行层内置在 App 里（Electron 主进程）：Vercel AI SDK 做 OpenAI 兼容流式转发，`node:sqlite` 存对话与消息，不依赖 Docker 或外部服务。内置目录只保留 DeepSeek 一家（deepseek-chat / deepseek-reasoner，2026-10-25 核验），其余服务在手机「模型设置」页以自定义服务接入：填写 API 基础地址、可选密钥与每行一个的模型名即可。型号、协议及来源见 [模型目录](config/providers.json) 和 [架构说明](docs/architecture.md)。自定义服务使用 OpenAI 兼容接口（Chat Completions 或 Responses）；具体可用性取决于账户权限。
 
 ## 数据与迁移
 

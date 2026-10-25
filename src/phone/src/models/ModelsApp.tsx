@@ -6,12 +6,7 @@ const inputClass =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
 const initials: Record<string, string> = {
-  openai: "O",
-  anthropic: "A",
-  google: "G",
-  alibaba: "千",
-  doubao: "豆",
-  moonshot: "K",
+  deepseek: "D",
 };
 
 function emptyCustom(): ProviderInfo {
@@ -290,7 +285,7 @@ export function ModelsApp() {
       </details>
 
       <footer className="mt-8 pb-4 text-center text-xs text-muted-foreground">
-        Snap-Solver <span aria-hidden="true">＋</span> Open WebUI
+        Snap-Solver
       </footer>
 
       <dialog

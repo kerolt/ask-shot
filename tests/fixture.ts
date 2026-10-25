@@ -184,9 +184,12 @@ export async function createFixture(directory: string) {
   await gateway.start();
   const url =
     "http://" + (process.env.SNAP_TEST_HOST || "127.0.0.1") + ":" + gateway.port;
-  chat.providers.save("alibaba", {
-    apiKey: "test-only-never-real",
+  // 基座用「自定义服务」接本地模拟模型：既覆盖自定义 provider 的完整链路，
+  // 也让 DeepSeek 目录项保持未配置状态，供禁用态 UI 断言使用。
+  chat.providers.save("custom", {
+    name: "本地测试服务",
     baseUrl: "http://127.0.0.1:" + address.port + "/v1",
+    models: ["mock-chat", "mock-pro"],
   });
   return {
     url,

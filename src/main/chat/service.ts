@@ -67,6 +67,14 @@ export class ChatService {
       path.join(directory, "settings.json"),
       {},
     );
+    // 目录调整后已保存的默认模型可能不再存在，清空并回退到首个可用模型。
+    if (
+      this.settings.model &&
+      !resolveModel(this.providers, this.settings.model)
+    ) {
+      this.settings.model = "";
+      writeJson(path.join(directory, "settings.json"), this.settings);
+    }
   }
 
   start(): void {

@@ -73,7 +73,7 @@ test("配对进入聊天页，发送问题收到流式 Markdown 回答", async (
   });
 
   const request = lastRequest();
-  expect(request.model).toContain("qwen3.8-max");
+  expect(request.model).toContain("mock-chat");
   const userMessage = request.messages?.at(-1);
   expect(userMessage?.role).toBe("user");
   expect(userMessage?.content).toBe("请解释勾股定理");
@@ -178,17 +178,17 @@ test("模型选择与历史对话切换、删除", async ({ page }, testInfo) =>
 
   await page.locator("#snap-model").click();
   await expect(page.locator("#snap-model-sheet")).toBeVisible();
-  // 通义千问已配置可选用；OpenAI 未配置密钥，禁用并提示。
+  // 本地自定义服务已配置可选用；DeepSeek 未配置密钥，禁用并提示。
   await expect(
-    page.locator("#snap-model-sheet").getByText("Qwen 3.8 Max"),
+    page.locator("#snap-model-sheet").getByText("mock-chat"),
   ).toBeEnabled();
   const disabled = page
     .locator("#snap-model-sheet button[disabled]")
-    .filter({ hasText: "GPT-6.1 Sol" });
+    .filter({ hasText: "DeepSeek Chat" });
   await expect(disabled).toBeVisible();
   await expect(page.locator("#snap-model-sheet")).toContainText("未配置密钥");
-  await page.locator("#snap-model-sheet").getByText("Qwen 3.8 Flash").click();
-  await expect(page.locator("#snap-model")).toContainText("Qwen 3.8 Flash");
+  await page.locator("#snap-model-sheet").getByText("mock-pro").click();
+  await expect(page.locator("#snap-model")).toContainText("mock-pro");
   await page.screenshot({
     path: "test-results/chat-models-" + testInfo.project.name + ".png",
     fullPage: true,
@@ -198,7 +198,7 @@ test("模型选择与历史对话切换、删除", async ({ page }, testInfo) =>
   const before = await page.locator(".markdown").count();
   await page.locator("#snap-send").click();
   await waitForReply(page, before);
-  expect(lastRequest().model).toContain("qwen3.8-flash");
+  expect(lastRequest().model).toContain("mock-pro");
 
   await page.locator("#snap-history").click();
   await page.locator("#snap-new-chat").click();
@@ -257,7 +257,7 @@ test("提示词选择器把系统提示词带给模型", async ({ page }) => {
   // 手机最近使用的模型会同步到电脑，作为快捷键截图的默认模型。
   const settings = await page.request.get(fixture.url + "/api/settings");
   expect(((await settings.json()) as { model: string }).model).toContain(
-    "qwen3.8-max",
+    "mock-chat",
   );
 });
 
@@ -295,7 +295,7 @@ test("暂停时刷新显示等待页，恢复后回到原页面", async ({ page 
   await page.goto(fixture.pairingUrl);
   await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
   await page.goto(fixture.url + "/snap/models");
-  await expect(page.locator(".provider-button")).toHaveCount(6);
+  await expect(page.locator(".provider-button")).toHaveCount(2);
   try {
     fixture.gateway.pause(true);
     const paused = await page.reload();
@@ -307,9 +307,39 @@ test("暂停时刷新显示等待页，恢复后回到原页面", async ({ page 
     });
     fixture.gateway.pause(false);
     await page.getByRole("button", { name: "重新检查" }).click();
-    await expect(page.locator(".provider-button")).toHaveCount(6);
+    await expect(page.locator(".provider-button")).toHaveCount(2);
     await expect(page).toHaveURL(fixture.url + "/snap/models");
   } finally {
     fixture.gateway.pause(false);
   }
+});
+
+test("模型设置页可添加自定义服务，模型名每行一个", async ({ page }, testInfo) => {
+  await page.goto(fixture.pairingUrl);
+  await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
+  await page.goto(fixture.url + "/snap/models");
+  await expect(page.locator(".provider-button")).toHaveCount(2);
+  await page.screenshot({
+    path: "test-results/models-page-" + testInfo.project.name + ".png",
+    fullPage: true,
+  });
+  await page.locator("#add-custom").click();
+  await page.locator("#custom-name").fill("中转服务");
+  await page.locator("#custom-base-url").fill(fixture.providerUrl);
+  await page.locator("#custom-models").fill("extra-a\nextra-b");
+  await page.screenshot({
+    path: "test-results/models-custom-form-" + testInfo.project.name + ".png",
+    fullPage: true,
+  });
+  await page.locator("#custom-save").click();
+  // 保存成功后回到对话页，新模型立即出现在选择器里。
+  await expect(page).toHaveURL(fixture.url + "/", { timeout: 15000 });
+  await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
+  await page.locator("#snap-model").click();
+  await page.locator("#snap-model-sheet").getByText("extra-a").click();
+  await page.locator("#chat-input").fill("自定义模型可用");
+  const before = await page.locator(".markdown").count();
+  await page.locator("#snap-send").click();
+  await waitForReply(page, before);
+  expect(lastRequest().model).toContain("extra-a");
 });
