@@ -86,7 +86,7 @@ export function HostPanel({
                     (state?.appName || "这个应用") +
                     " 录屏，然后重启。"}
           </p>
-          {state?.platform === "darwin" && !granted && (
+          {devMode && state?.platform === "darwin" && !granted && (
             <details className="mt-2 rounded-md bg-muted/60 px-2.5 py-2 text-xs text-muted-foreground">
               <summary className="cursor-pointer select-none font-medium">
                 开启步骤
@@ -94,40 +94,35 @@ export function HostPanel({
               <ol className="mt-1.5 list-decimal space-y-1.5 pl-4 leading-relaxed">
                 <li>
                   打开 系统设置 › 隐私与安全性 › 屏幕录制，允许
-                  {devMode ? " Electron" : " " + (state.appName || "本应用")}
-                  （开关已开时先关闭再打开）。
+                  Electron（开关已开时先关闭再打开）。
                 </li>
-                {devMode && (
-                  <li>
-                    列表里没有 Electron 时点「+」，按 Cmd+Shift+G 粘贴路径添加：
-                    <span className="mt-1 flex items-center gap-1">
-                      <code
-                        id="app-path"
-                        className="min-w-0 flex-1 truncate rounded bg-card px-1.5 py-0.5 text-[11px]"
-                      >
-                        {state.appPath}
-                      </code>
-                      <Button
-                        id="copy-app-path"
-                        variant="ghost"
-                        size="sm"
-                        onClick={onCopyPath}
-                      >
-                        复制
-                      </Button>
-                    </span>
-                  </li>
-                )}
+                <li>
+                  列表里没有 Electron 时点「+」，按 Cmd+Shift+G 粘贴路径添加：
+                  <span className="mt-1 flex items-center gap-1">
+                    <code
+                      id="app-path"
+                      className="min-w-0 flex-1 truncate rounded bg-card px-1.5 py-0.5 text-[11px]"
+                    >
+                      {state.appPath}
+                    </code>
+                    <Button
+                      id="copy-app-path"
+                      variant="ghost"
+                      size="sm"
+                      onClick={onCopyPath}
+                    >
+                      复制
+                    </Button>
+                  </span>
+                </li>
                 <li>
                   完全退出后重新启动（开发模式需 Ctrl+C 结束 npm run dev
                   再启动），权限只在启动时生效。
                 </li>
-                {devMode && (
-                  <li>
-                    仍不生效时，把运行命令的终端 App（Terminal / iTerm / VS Code
-                    等）也加入屏幕录制。
-                  </li>
-                )}
+                <li>
+                  仍不生效时，把运行命令的终端 App（Terminal / iTerm / VS Code
+                  等）也加入屏幕录制。
+                </li>
               </ol>
             </details>
           )}
