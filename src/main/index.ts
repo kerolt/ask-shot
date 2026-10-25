@@ -30,16 +30,29 @@ let hotkeys: HotkeyManager | undefined;
 let quitting = false;
 let shutDown = false;
 
+// 窗口销毁后事件回调仍可能触发：窗口的显示与通知集中走这两个入口，
+// 避免 "Object has been destroyed" 未捕获异常。
+function showWindow(): void {
+  const target = window;
+  if (!target || target.isDestroyed()) return;
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+}
+
+function notifyWindow(payload: { text: string; error: boolean }): void {
+  const target = window;
+  if (!target || target.isDestroyed()) return;
+  target.webContents.send("snap:hotkey", payload);
+}
+
 app.setName("Snap-Solver");
 if (process.env.SNAP_DATA_DIR)
   app.setPath("userData", path.resolve(process.env.SNAP_DATA_DIR));
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    window?.show();
-    window?.focus();
-  });
+  app.on("second-instance", showWindow);
   app
     .whenReady()
     .then(start)
@@ -74,8 +87,11 @@ async function start(): Promise<void> {
     const devServerUrl = process.env.ELECTRON_RENDERER_URL;
     ipcMain.handle(channel, (event, ...args) => {
       const frame = event.senderFrame?.url;
+      // 销毁后的窗口访问 webContents 属性会抛错，先判存活。
+      const target = window;
       const fromWindow =
-        event.sender === window?.webContents &&
+        Boolean(target && !target.isDestroyed()) &&
+        event.sender === target?.webContents &&
         (frame === pathToFileURL(page).href ||
           Boolean(devServerUrl && frame?.startsWith(devServerUrl)));
       if (!fromWindow) throw new Error("不接受来自其他页面的桌面操作");
@@ -166,6 +182,9 @@ async function start(): Promise<void> {
     },
   });
   window = mainWindow;
+  mainWindow.on("closed", () => {
+    window = undefined;
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event) =>
     event.preventDefault(),
@@ -190,7 +209,7 @@ async function start(): Promise<void> {
       {
         label: "Snap-Solver",
         submenu: [
-          { label: "显示连接窗口", click: () => mainWindow.show() },
+          { label: "显示连接窗口", click: () => showWindow() },
           { type: "separator" },
           { role: "quit", label: "退出 Snap-Solver" },
         ],
@@ -235,11 +254,11 @@ async function start(): Promise<void> {
     tray.setToolTip("Snap-Solver · 手机连接服务");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "打开 Snap-Solver", click: () => mainWindow.show() },
+        { label: "打开 Snap-Solver", click: () => showWindow() },
         { label: "退出", click: () => app.quit() },
       ]),
     );
-    tray.on("click", () => mainWindow.show());
+    tray.on("click", () => showWindow());
   } catch {
     tray = null; /* Without a tray, closing the window quits normally. */
   }
@@ -254,7 +273,7 @@ async function start(): Promise<void> {
           throw new Error("未获得屏幕录制权限，无法使用快捷键截图");
         const shot = await native.capture();
         await chatInstance.sendCapture(binding.promptId, shot.image);
-        window?.webContents.send("snap:hotkey", {
+        notifyWindow({
           text:
             "已按「" +
             promptName(binding.promptId) +
@@ -262,7 +281,7 @@ async function start(): Promise<void> {
           error: false,
         });
       } catch (error) {
-        window?.webContents.send("snap:hotkey", {
+        notifyWindow({
           text: error instanceof Error ? error.message : "快捷键截图发送失败",
           error: true,
         });
@@ -311,7 +330,7 @@ async function start(): Promise<void> {
   }
 }
 
-app.on("activate", () => window?.show());
+app.on("activate", showWindow);
 app.on("window-all-closed", () => {
   if (!tray) app.quit();
 });

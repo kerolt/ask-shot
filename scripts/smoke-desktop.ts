@@ -92,6 +92,25 @@ async function main(): Promise<void> {
       return { visible: window.isVisible(), destroyed: window.isDestroyed() };
     });
     expect(closeToTray).toEqual({ visible: false, destroyed: false });
+    // 回归：窗口销毁后 Dock 激活 / 二次启动事件不得触碰已销毁窗口。
+    // 修复前这里抛 "TypeError: Object has been destroyed"。
+    await app.evaluate(({ app, BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].destroy();
+      app.emit("activate");
+      app.emit("second-instance", [], process.cwd());
+    });
+    // 退出阶段回归：quit 期间的事件回调不得触碰已销毁窗口
+    // （"Object has been destroyed" 未捕获异常），进程需干净退出。
+    let output = "";
+    const collect = (chunk: Buffer): void => {
+      output += chunk.toString();
+    };
+    app.process().stdout?.on("data", collect);
+    app.process().stderr?.on("data", collect);
+    await app.evaluate(({ app }) => app.quit());
+    await app.close();
+    expect(output).not.toContain("Object has been destroyed");
+    expect(output).not.toContain("Uncaught Exception");
     const report = {
       at: new Date().toISOString(),
       platform: process.platform,
