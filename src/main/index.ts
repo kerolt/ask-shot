@@ -164,9 +164,12 @@ async function start(): Promise<void> {
     backgroundColor: "#ffffff",
     show: false,
     autoHideMenuBar: true,
-    // 无标题栏：macOS 保留红绿灯按钮（内容顶部留出拖拽条），
-    // Windows 用原生 titleBarOverlay 保留最小化 / 关闭按钮。
+    // 无标题栏：macOS 保留红绿灯按钮，下移到页面标题带内（标题带即拖拽
+    // 区，无冗余留白）；Windows 用原生 titleBarOverlay 保留最小化 / 关闭。
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+    ...(process.platform === "darwin" && {
+      trafficLightPosition: { x: 20, y: 20 },
+    }),
     ...(process.platform !== "darwin" && {
       titleBarOverlay: {
         color: "#ffffff",

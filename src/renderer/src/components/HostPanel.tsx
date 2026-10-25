@@ -3,6 +3,9 @@ import { Badge, type BadgeVariant } from "../../../ui/components/badge.tsx";
 import { Button } from "../../../ui/components/button.tsx";
 import type { ConnectionState } from "../../../shared/contracts.ts";
 
+// 无标题栏窗口：侧栏标题带即拖拽区；macOS 红绿灯下移到带内，左侧留白避让。
+const isDarwin = navigator.userAgent.includes("Macintosh");
+
 export interface HostStatus {
   text: string;
   variant: BadgeVariant;
@@ -30,7 +33,12 @@ export function HostPanel({
   const devMode = state ? !state.packaged : false;
   return (
     <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
-      <div className="flex items-center gap-2.5 px-6 pb-5 pt-3">
+      <div
+        className={
+          "flex h-14 shrink-0 items-center gap-2.5 px-6 [-webkit-app-region:drag] " +
+          (isDarwin ? "pl-[84px]" : "")
+        }
+      >
         <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <ScanLine className="size-4.5" aria-hidden="true" />
         </span>
@@ -39,7 +47,7 @@ export function HostPanel({
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-5 px-6 pb-6">
+      <div className="flex flex-1 flex-col gap-5 px-6 pb-6 pt-5">
         <div
           className="flex h-32 items-center justify-center rounded-lg border border-border bg-muted/60"
           aria-hidden="true"
