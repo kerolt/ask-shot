@@ -1,9 +1,15 @@
 import type {
   CapturedImage,
+  ChatMessage,
+  ChatStreamEvent,
+  ConversationSummary,
   DeviceInfo,
   DisplayInfo,
+  ModelSummary,
+  PromptInfo,
   ProvidersInfo,
 } from "../shared/contracts.ts";
+import type { ChatRequest } from "./chat/service.ts";
 
 export interface Device extends DeviceInfo {
   tokenHash: string;
@@ -22,11 +28,6 @@ export type GatewayNative = Pick<
   "permission" | "displays" | "capture"
 >;
 
-export interface RequestOptions {
-  method?: string;
-  body?: unknown;
-}
-
 export interface ProviderChanges {
   apiKey?: unknown;
   baseUrl?: unknown;
@@ -36,17 +37,27 @@ export interface ProviderChanges {
   remove?: unknown;
 }
 
-export interface GatewayRuntime {
+// 网关对内置聊天层的最小依赖，测试用桩实现同一接口。
+export interface GatewayChat {
   ready: boolean;
   error: string;
-  url: string;
-  providers(): Promise<ProvidersInfo>;
-  request<T>(
-    route: string,
-    options?: RequestOptions,
-    authenticated?: boolean,
-  ): Promise<T>;
-  saveProvider(id: string, data: ProviderChanges): Promise<{ success: true }>;
+  models(): ModelSummary[];
+  promptList(): PromptInfo[];
+  list(): ConversationSummary[];
+  create(title?: string): ConversationSummary;
+  remove(id: string): void;
+  rename(id: string, title: string): void;
+  history(id: string): ChatMessage[];
+  stopStream(conversationId: string): void;
+  stream(
+    request: ChatRequest,
+    emit: (event: ChatStreamEvent) => void,
+  ): Promise<void>;
+  providersInfo(): ProvidersInfo;
+  saveProvider(
+    id: string,
+    data: ProviderChanges,
+  ): { success: true };
 }
 
 export interface CatalogProvider {
@@ -64,9 +75,4 @@ export interface CatalogProvider {
 export interface Catalog {
   verifiedAt: string;
   providers: CatalogProvider[];
-}
-
-export interface BootstrapState {
-  models: string[];
-  prompts: boolean;
 }

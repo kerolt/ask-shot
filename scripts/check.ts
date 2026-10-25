@@ -4,7 +4,6 @@ import path from "node:path";
 import catalogConfig from "../config/providers.json" with { type: "json" };
 import scopeConfig from "../config/product-scope.json" with { type: "json" };
 import type { Catalog } from "../src/main/contracts.ts";
-import type { ProductScope } from "../src/main/product-scope.ts";
 import { buildPhone } from "./build-phone.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -46,22 +45,8 @@ for (const provider of catalog.providers) {
   ids.add(provider.id);
 }
 
-const scope = scopeConfig as ProductScope;
-if (!Number.isSafeInteger(scope.maxImages) || scope.maxImages < 1)
+const scope = scopeConfig as unknown as { maxImages?: number };
+if (!Number.isSafeInteger(scope.maxImages) || (scope.maxImages || 0) < 1)
   throw new Error("附件上限必须是正整数");
 
-const upstream = path.join(
-  ROOT,
-  ".runtime",
-  process.platform === "win32"
-    ? "Lib/site-packages/open_webui/config.py"
-    : "lib/python3.12/site-packages/open_webui/config.py",
-);
-if (fs.existsSync(upstream)) {
-  const source = fs.readFileSync(upstream, "utf8");
-  for (const key of Object.keys(scope.runtime)) {
-    if (!source.includes("'" + key + "':"))
-      throw new Error("未知的上游功能开关：" + key);
-  }
-}
-console.log("TypeScript 类型、浏览器构建、模型目录与产品开关检查通过。");
+console.log("TypeScript 类型、浏览器构建与模型目录检查通过。");

@@ -3,17 +3,19 @@ import path from "node:path";
 import type { Duplex } from "node:stream";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
-import httpProxy from "http-proxy";
 import { toDataURL } from "qrcode";
-import type { DeviceInfo, GatewayState } from "../shared/contracts.ts";
 import type {
-  GatewayNative,
-  GatewayRuntime,
-  ProviderChanges,
-} from "./contracts.ts";
+  ChatStreamEvent,
+  ConversationSummary,
+  DeviceInfo,
+  GatewayState,
+  ModelSummary,
+  PromptInfo,
+} from "../shared/contracts.ts";
+import type { GatewayChat, GatewayNative } from "./contracts.ts";
 import { addresses } from "./network.ts";
+import { scope } from "./product-scope.ts";
 import { COOKIE, Pairing, readJson, writeJson } from "./pairing.ts";
-import { restrict, scope } from "./product-scope.ts";
 
 declare global {
   namespace Express {
@@ -24,8 +26,6 @@ declare global {
 }
 
 const ASSETS = path.resolve(import.meta.dirname, "../../out/phone");
-const extension =
-  '<link rel="stylesheet" href="/snap/assets/mobile.css"><script type="module" src="/snap/assets/extension.js"></script>';
 
 function unavailable(
   request: Request,
@@ -36,7 +36,7 @@ function unavailable(
   const isPage =
     request.method === "GET" &&
     String(request.headers.accept || "").includes("text/html") &&
-    !/^\/(api|snap\/api|openai|ollama)(\/|$)/.test(request.url);
+    !/^\/(api|snap\/api)(\/|$)/.test(request.url);
   if (isPage) {
     response.status(status).sendFile(path.join(ASSETS, "unavailable.html"));
     return response;
@@ -48,11 +48,10 @@ export class Gateway {
   networkFile: string;
   pairing: Pairing;
   native: GatewayNative;
-  runtime: GatewayRuntime;
+  chat: GatewayChat;
   paused = false;
   selectedAddress = "";
   sockets = new Map<Duplex, string>();
-  proxy: httpProxy;
   app: express.Express;
   server: http.Server;
   port = 0;
@@ -62,56 +61,12 @@ export class Gateway {
   constructor(
     directory: string,
     native: GatewayNative,
-    runtime: GatewayRuntime,
+    chat: GatewayChat,
   ) {
     this.networkFile = path.join(directory, "network.json");
     this.pairing = new Pairing(directory);
     this.native = native;
-    this.runtime = runtime;
-    this.proxy = httpProxy.createProxyServer({
-      ws: true,
-      changeOrigin: true,
-      selfHandleResponse: true,
-    });
-    this.proxy.on("error", (_error, request, response) => {
-      if (
-        response instanceof http.ServerResponse &&
-        !response.headersSent
-      ) {
-        unavailable(
-          request as Request,
-          response as Response,
-          502,
-          "聊天服务暂时不可用，请查看电脑 App",
-        );
-      } else response?.destroy();
-    });
-    this.proxy.on("proxyRes", (upstream, _request, response) => {
-      const headers: http.OutgoingHttpHeaders = { ...upstream.headers };
-      delete headers["access-control-allow-origin"];
-      delete headers["access-control-allow-credentials"];
-      headers["cache-control"] = "no-store";
-      headers["referrer-policy"] = "no-referrer";
-      headers["x-content-type-options"] = "nosniff";
-      if (String(headers["content-type"]).includes("text/html")) {
-        const chunks: Buffer[] = [];
-        upstream.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
-        upstream.on("end", () => {
-          if (response.destroyed) return;
-          const html = Buffer.concat(chunks)
-            .toString("utf8")
-            .replace("</head>", extension + "</head>");
-          delete headers["content-length"];
-          delete headers["content-encoding"];
-          response.writeHead(upstream.statusCode!, headers);
-          response.end(html);
-        });
-      } else {
-        response.writeHead(upstream.statusCode!, headers);
-        upstream.pipe(response);
-      }
-      upstream.on("error", () => response.destroy());
-    });
+    this.chat = chat;
     this.app = express();
     this.app.disable("x-powered-by");
     const validHost = (request: http.IncomingMessage): boolean => {
@@ -222,13 +177,19 @@ export class Gateway {
     this.app.get("/snap/models", (_request, response) =>
       response.sendFile(path.join(ASSETS, "models.html")),
     );
+    this.app.get("/", (_request, response) =>
+      response.sendFile(path.join(ASSETS, "chat.html")),
+    );
+    this.app.get("/chat", (_request, response) =>
+      response.sendFile(path.join(ASSETS, "chat.html")),
+    );
     this.app.get("/snap/api/status", (_request, response) =>
       response.json({
-        ready: this.runtime.ready,
+        ready: this.chat.ready,
         paused: this.paused,
         permission: this.native.permission(),
         displays: this.native.displays(),
-        error: this.runtime.error || "",
+        error: this.chat.error || "",
         maxImages: scope.maxImages,
       }),
     );
@@ -255,7 +216,7 @@ export class Gateway {
       "/snap/api/providers",
       async (_request: Request, response: Response) => {
         try {
-          response.json(await this.runtime.providers());
+          response.json(this.chat.providersInfo());
         } catch (error) {
           response
             .status(503)
@@ -265,31 +226,15 @@ export class Gateway {
         }
       },
     );
-    this.app.get(
-      "/snap/api/available-models",
-      async (_request: Request, response: Response) => {
-        try {
-          const models = await this.runtime.request<{ data: unknown[] }>(
-            "/api/models",
-          );
-          response.json({ available: models.data.length > 0 });
-        } catch {
-          response.status(503).json({ error: "暂时无法读取模型列表" });
-        }
-      },
-    );
     this.app.post(
       "/snap/api/providers/:id",
       express.json({ limit: "64kb" }),
-      async (request: Request, response: Response) => {
+      (request: Request, response: Response) => {
         if (request.headers["x-snap-client"] !== "mobile")
           return response.sendStatus(403);
         try {
           response.json(
-            await this.runtime.saveProvider(
-              String(request.params.id),
-              request.body as ProviderChanges,
-            ),
+            this.chat.saveProvider(String(request.params.id), request.body),
           );
         } catch (error) {
           response
@@ -300,30 +245,126 @@ export class Gateway {
         }
       },
     );
-    this.app.use(restrict);
-    this.app.use((request: Request, response: Response) => {
-      if (!this.runtime.ready)
-        return unavailable(
-          request,
-          response,
-          503,
-          this.runtime.error || "聊天服务正在启动，请稍后重试",
-        );
-      // The single-user backend only listens on loopback. Never accept injected
-      // trusted-user headers from a remote client.
-      for (const header of Object.keys(request.headers)) {
-        if (
-          header.startsWith("x-forwarded-") ||
-          header.startsWith("x-openwebui-")
-        )
-          delete request.headers[header];
-      }
-      request.headers["accept-encoding"] = "identity";
-      // The gateway already checked the browser's same origin. The private
-      // backend sees one stable origin, even after the computer changes Wi-Fi.
-      if (request.headers.origin) request.headers.origin = this.runtime.url;
-      this.proxy.web(request, response, { target: this.runtime.url });
+
+    const requireChat = (
+      _request: Request,
+      response: Response,
+      next: NextFunction,
+    ) => {
+      if (this.chat.ready) return next();
+      return response
+        .status(503)
+        .json({ error: this.chat.error || "聊天服务尚未就绪" });
+    };
+
+    this.app.get("/api/models", requireChat, (_request, response) => {
+      const models: ModelSummary[] = this.chat.models();
+      response.json({ models });
     });
+    this.app.get("/api/prompts", requireChat, (_request, response) => {
+      const prompts: PromptInfo[] = this.chat.promptList();
+      response.json({ prompts });
+    });
+    this.app.get("/api/conversations", requireChat, (_request, response) => {
+      const conversations: ConversationSummary[] = this.chat.list();
+      response.json({ conversations });
+    });
+    this.app.post(
+      "/api/conversations",
+      requireChat,
+      express.json({ limit: "2kb" }),
+      (request: Request, response: Response) => {
+        const conversation = this.chat.create(
+          String(request.body?.title || "新对话").slice(0, 60),
+        );
+        response.json(conversation);
+      },
+    );
+    this.app.patch(
+      "/api/conversations/:id",
+      requireChat,
+      express.json({ limit: "2kb" }),
+      (request: Request, response: Response) => {
+        try {
+          this.chat.rename(String(request.params.id), String(request.body?.title || ""));
+          response.json({ success: true });
+        } catch (error) {
+          response
+            .status(400)
+            .json({
+              error: error instanceof Error ? error.message : "重命名失败",
+            });
+        }
+      },
+    );
+    this.app.delete(
+      "/api/conversations/:id",
+      requireChat,
+      (request: Request, response: Response) => {
+        this.chat.remove(String(request.params.id));
+        response.json({ success: true });
+      },
+    );
+    this.app.get(
+      "/api/conversations/:id/messages",
+      requireChat,
+      (request: Request, response: Response) => {
+        response.json({ messages: this.chat.history(String(request.params.id)) });
+      },
+    );
+    this.app.post(
+      "/api/chat/stop",
+      requireChat,
+      express.json({ limit: "2kb" }),
+      (request: Request, response: Response) => {
+        if (request.headers["x-snap-client"] !== "mobile")
+          return response.sendStatus(403);
+        this.chat.stopStream(String(request.body?.conversationId || ""));
+        response.json({ success: true });
+      },
+    );
+    this.app.post(
+      "/api/chat",
+      requireChat,
+      express.json({ limit: "48mb" }),
+      async (request: Request, response: Response) => {
+        if (request.headers["x-snap-client"] !== "mobile")
+          return response.sendStatus(403);
+        response.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+          Connection: "keep-alive",
+        });
+        let conversationId =
+          typeof request.body?.conversationId === "string"
+            ? request.body.conversationId
+            : "";
+        let closed = false;
+        // Express 5 里 request 的 close 在请求体读完后就会触发，不能当断连
+        // 信号；只有响应未正常结束就关闭才是手机中断了生成。
+        response.on("close", () => {
+          if (response.writableEnded) return;
+          closed = true;
+          if (conversationId) this.chat.stopStream(conversationId);
+        });
+        const emit = (event: ChatStreamEvent): void => {
+          if (closed) return;
+          if (event.t === "start") conversationId = event.conversationId;
+          response.write("data: " + JSON.stringify(event) + "\n\n");
+        };
+        try {
+          await this.chat.stream(request.body, emit);
+        } catch (error) {
+          emit({
+            t: "error",
+            error:
+              error instanceof Error ? error.message : "聊天请求处理失败",
+          });
+        }
+        response.end();
+      },
+    );
+
     this.app.use(
       (
         error: Error & { status?: number },
@@ -336,30 +377,21 @@ export class Gateway {
         });
       },
     );
+    this.app.use((request: Request, response: Response) => {
+      if (request.method === "GET" && request.accepts("html"))
+        return response.redirect("/");
+      response.status(404).json({ error: "没有这个地址" });
+    });
     this.server = http.createServer(this.app);
     this.server.on("connection", (socket) =>
       socket.once("close", () => this.sockets.delete(socket)),
     );
     this.server.on(
       "upgrade",
-      (request: http.IncomingMessage, socket: Duplex, head: Buffer) => {
-        const device = this.pairing.authenticate(request.headers.cookie);
-        const origin = request.headers.origin;
-        if (
-          !device ||
-          !validHost(request) ||
-          this.paused ||
-          !this.runtime.ready ||
-          (origin && origin !== "http://" + request.headers.host)
-        ) {
-          return socket.destroy();
-        }
-        if (request.headers.origin) request.headers.origin = this.runtime.url;
-        this.sockets.set(socket, device.id);
-        this.proxy.ws(request, socket, head, {
-          target: this.runtime.url,
-          selfHandleResponse: false,
-        });
+      (request: http.IncomingMessage, socket: Duplex) => {
+        // 内置聊天层不再需要 WebSocket；未知升级一律关闭。
+        void request;
+        socket.destroy();
       },
     );
   }
@@ -424,8 +456,8 @@ export class Gateway {
       this.qrUrl = url;
     }
     return {
-      ready: this.runtime.ready,
-      error: this.runtime.error,
+      ready: this.chat.ready,
+      error: this.chat.error,
       paused: this.paused,
       networks,
       selectedAddress: this.selectedAddress,
@@ -437,7 +469,7 @@ export class Gateway {
       devices: this.pairing.list(),
       permission: this.native.permission(),
       platform: process.platform,
-      harness: "Open WebUI 0.12.2",
+      harness: "内置聊天服务",
     };
   }
 
@@ -453,7 +485,6 @@ export class Gateway {
 
   async close(): Promise<void> {
     for (const socket of this.sockets.keys()) socket.destroy();
-    this.proxy.close();
     this.server.closeAllConnections();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
   }

@@ -63,18 +63,6 @@ async function main(): Promise<void> {
   await buildPhone();
   await buildElectronApp();
 
-  const venv = path.join(root, ".runtime");
-  const pythonLink = path.join(venv, "bin/python");
-  if (!fs.existsSync(pythonLink)) {
-    console.error("缺少 Python 运行环境，请先运行 npm run setup。");
-    process.exit(1);
-  }
-  const base = path.dirname(path.dirname(fs.realpathSync(pythonLink)));
-  run(path.join(venv, "bin/python"), [
-    "-c",
-    'from importlib.metadata import version; assert version("open-webui") == "0.12.2", "Open WebUI 版本不匹配"',
-  ]);
-
   console.log("清理输出目录…");
   fs.rmSync(stage, { recursive: true, force: true });
   fs.rmSync(output, { recursive: true, force: true });
@@ -85,7 +73,6 @@ async function main(): Promise<void> {
   // 源码目录不需要进入应用包。
   for (const entry of [
     "out",
-    "runtime",
     "config",
     "resources",
     "LICENSE",
@@ -108,33 +95,6 @@ async function main(): Promise<void> {
     ],
     stage,
   );
-
-  console.log("构建自包含的 Python 运行层…");
-  copyTree(venv, path.join(stage, ".runtime"));
-  const stagedRuntime = path.join(stage, ".runtime");
-  const stagedBin = path.join(stagedRuntime, "bin");
-  fs.rmSync(path.join(stagedRuntime, "pyvenv.cfg"), { force: true });
-  fs.rmSync(path.join(stagedRuntime, ".lock"), { force: true });
-  // 先去掉指向外部安装的符号链接，否则合并时会克隆到链接目标。
-  for (const name of ["python", "python3", "python3.12"]) {
-    fs.rmSync(path.join(stagedBin, name), { force: true });
-  }
-  copyTree(base, stagedRuntime);
-  if (!fs.lstatSync(path.join(stagedBin, "python3.12")).isFile()) {
-    console.error("python3.12 应当是真实现有的可执行文件。");
-    process.exit(1);
-  }
-
-  const probe = [
-    "import sys",
-    "from importlib.metadata import version",
-    "import open_webui, psutil",
-    "assert sys.version_info[:2] == (3, 12), sys.version",
-    "assert sys.prefix == sys.argv[1], (sys.prefix, sys.argv[1])",
-    'assert version("open-webui") == "0.12.2", version("open-webui")',
-    'print("Python", sys.version.split()[0], "prefix", sys.prefix, "open-webui", version("open-webui"))',
-  ].join("; ");
-  run(path.join(stagedBin, "python"), ["-c", probe, stagedRuntime]);
 
   console.log("生成 macOS 应用图标…");
   const iconset = path.join(build, "icon.iconset");

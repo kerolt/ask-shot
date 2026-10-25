@@ -14,7 +14,7 @@ import type { ConnectionState } from "../shared/contracts.ts";
 import { Gateway } from "./gateway.ts";
 import { createNative } from "./native.ts";
 import { addresses } from "./network.ts";
-import { Runtime } from "./runtime.ts";
+import { ChatService } from "./chat/service.ts";
 
 // src/main 与 out/main 同为两层深度；node --test 直接执行源码与 electron-vite
 // 产物（out/main/index.js）都能用同一条相对路径回到仓库/应用根目录。
@@ -22,7 +22,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const page = path.join(ROOT, "out/renderer/index.html");
 let window: BrowserWindow | undefined;
 let tray: Tray | null = null;
-let runtime: Runtime | undefined;
+let chat: ChatService | undefined;
 let gateway: Gateway | undefined;
 let quitting = false;
 let shutDown = false;
@@ -51,15 +51,15 @@ if (!app.requestSingleInstanceLock()) {
 
 async function start(): Promise<void> {
   const native = createNative();
-  const runtimeInstance = new Runtime(app.getPath("userData"), {
+  const chatInstance = new ChatService(app.getPath("userData"), {
     legacyDirectory:
       process.env.SNAP_LEGACY_DIR || path.join(ROOT, ".snapsolver"),
   });
-  runtime = runtimeInstance;
+  chat = chatInstance;
   const gatewayInstance = new Gateway(
     app.getPath("userData"),
     native,
-    runtimeInstance,
+    chatInstance,
   );
   gateway = gatewayInstance;
   await gatewayInstance.start(Number(process.env.SNAP_PORT || 0));
@@ -216,11 +216,11 @@ async function start(): Promise<void> {
     tray = null; /* Without a tray, closing the window quits normally. */
   }
   try {
-    await runtimeInstance.start();
+    chatInstance.start();
   } catch (error) {
-    runtimeInstance.error =
+    chatInstance.error =
       error instanceof Error ? error.message : String(error);
-    await runtimeInstance.stop();
+    chatInstance.stop();
   }
 }
 
@@ -232,7 +232,7 @@ app.on("before-quit", (event) => {
   quitting = true;
   if (shutDown) return;
   event.preventDefault();
-  Promise.allSettled([runtime?.stop(), gateway?.close()]).then(() => {
+  Promise.allSettled([gateway?.close(), chat?.stop()]).then(() => {
     shutDown = true;
     tray?.destroy();
     app.quit();

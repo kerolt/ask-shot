@@ -3,22 +3,33 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { GatewayNative, GatewayRuntime } from "../src/main/contracts.ts";
+import type { GatewayChat, GatewayNative } from "../src/main/contracts.ts";
 import { Gateway } from "../src/main/gateway.ts";
 import { COOKIE } from "../src/main/pairing.ts";
 
-function runtimeStub(): GatewayRuntime {
+function chatStub(): GatewayChat {
   return {
     ready: true,
     error: "",
-    url: "http://127.0.0.1:1",
-    providers: async () => {
+    models: () => [],
+    promptList: () => [],
+    list: () => [],
+    create: () => {
+      throw new Error("测试不应创建对话");
+    },
+    remove: () => {
+      throw new Error("测试不应删除对话");
+    },
+    rename: () => {},
+    history: () => [],
+    stopStream: () => {},
+    stream: async () => {
+      throw new Error("测试不应发起对话");
+    },
+    providersInfo: () => {
       throw new Error("测试不应读取模型服务");
     },
-    request: async <T>(): Promise<T> => {
-      throw new Error("测试不应访问聊天运行层");
-    },
-    saveProvider: async () => {
+    saveProvider: () => {
       throw new Error("测试不应保存模型服务");
     },
   };
@@ -40,8 +51,8 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
       };
     },
   };
-  const runtime = runtimeStub();
-  const gateway = new Gateway(directory, native, runtime);
+  const chat = chatStub();
+  const gateway = new Gateway(directory, native, chat);
   await gateway.start();
   t.after(async () => {
     await gateway.close();
@@ -107,14 +118,13 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
     "/api/v1/audio/speech",
     "/api/v1/images/generations",
     "/api/v1/configs/import",
-    "/api/v1/utils/code/execute",
   ]) {
     const result = await fetch(url + route, {
       method: "POST",
       headers,
       body: "{}",
     });
-    assert.equal(result.status, 403);
+    assert.equal(result.status, 404);
   }
   gateway.pause(true);
   const pausedPage = await fetch(url + "/", {
@@ -134,18 +144,18 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
     423,
   );
   gateway.pause(false);
-  runtime.ready = false;
-  const startingPage = await fetch(url + "/c/test-chat", {
+  chat.ready = false;
+  const startingPage = await fetch(url + "/", {
     headers: { ...headers, Accept: "text/html" },
   });
-  assert.equal(startingPage.status, 503);
-  assert.match(await startingPage.text(), /unavailable\.js/);
+  assert.equal(startingPage.status, 200);
+  assert.match(await startingPage.text(), /chat\.js/);
   const startingApi = await fetch(url + "/api/models", {
     headers: { ...headers, Accept: "text/html" },
   });
   assert.equal(startingApi.status, 503);
   assert.match(startingApi.headers.get("content-type")!, /application\/json/);
-  runtime.ready = true;
+  chat.ready = true;
   gateway.revoke(gateway.pairing.list()[0].id);
   assert.equal(
     (
@@ -172,14 +182,14 @@ test("重启复用局域网端口，被占用时重新选择", async (t) => {
       displayId: "1",
     }),
   };
-  const first = new Gateway(directory, native, { ...runtimeStub() });
+  const first = new Gateway(directory, native, { ...chatStub() });
   await first.start();
   const port = first.port;
   await first.close();
-  const second = new Gateway(directory, native, { ...runtimeStub() });
+  const second = new Gateway(directory, native, { ...chatStub() });
   await second.start();
   assert.equal(second.port, port);
-  const third = new Gateway(directory, native, { ...runtimeStub() });
+  const third = new Gateway(directory, native, { ...chatStub() });
   await third.start();
   assert.notEqual(third.port, port);
   t.after(async () => {

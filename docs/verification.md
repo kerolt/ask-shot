@@ -29,6 +29,13 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-25 自建聊天层替换 Open WebUI（移除 Python）
+
+- 聊天运行层改为 `src/main/chat/`（Node 内置 `node:sqlite` 存储会话与消息、JSON 文件存模型连接、Vercel AI SDK v7 流式转发，支持 Chat Completions 与 Responses 两种协议、多轮图片上下文、停止生成保留部分回答）。Open WebUI、Python 运行层（`runtime/`、`.runtime` 约 594MB）、requirements、网关代理与聊天页注入扩展全部移除；手机聊天页为 React 实现（`src/phone/src/chat/`），含历史抽屉、模型选择、截图/框选/附件编号与撤销、提示词选择器与暂停/断连横幅。
+- `npm run check`、`npm test`（10 项，含模型连接存储与旧密钥只读导入）、Chromium 与 WebKit 共 20 项浏览器流程全部通过：配对、流式 Markdown/公式/代码、连续截图顺序、框选裁剪、附件删除撤销、停止、模型切换、历史与删除、提示词系统消息、暂停与权限横幅、等待页恢复。
+- 桌面冒烟：App 启动、网关与聊天服务就绪、暂停恢复与关闭到托盘正常；本次终端仍无 macOS 录屏权限，原生截屏按预期提示。
+- 已知限制：Open WebUI 时期的聊天记录（`userData/open-webui/` 数据库）不迁移；测试用例间清理配对设备以避开 8 台上限。
+
 ## 2026-10-25 electron-vite 目录重构
 
 - 源码迁移到 electron-vite 规范目录：`src/main`（主进程）、`src/preload`（CJS 输出 `out/preload/index.cjs`）、`src/renderer`（桌面窗口）、`src/phone`（手机页面与聊天扩展）、`src/shared`；图标与静态资源移入 `resources/`。

@@ -3,8 +3,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import catalogConfig from "../config/providers.json" with { type: "json" };
 import type { Catalog, GatewayNative } from "../src/main/contracts.ts";
+import { ChatService } from "../src/main/chat/service.ts";
 import { Gateway } from "../src/main/gateway.ts";
-import { Runtime } from "../src/main/runtime.ts";
 
 const catalog = catalogConfig as unknown as Catalog;
 
@@ -22,6 +22,7 @@ export interface MockMessage {
 export interface InputPart {
   type: string;
   image_url?: string;
+  text?: string;
 }
 
 export interface MockRequest {
@@ -39,6 +40,8 @@ export interface FixtureClosed {
   completed: boolean;
 }
 
+// 测试基座：本地模拟模型服务（OpenAI 兼容 SSE / Responses）+ 真实
+// ChatService 与网关。不使用真实 API Key，不访问外部模型。
 export async function createFixture(directory: string) {
   const requests: MockRequest[] = [],
     closed: FixtureClosed[] = [];
@@ -95,9 +98,7 @@ export async function createFixture(directory: string) {
     });
     const content = slow
       ? "正在逐步分析。".repeat(300)
-      : requests.length === 1
-        ? "## 第一步：理解问题\n\n截图已收到。这是本地模拟模型的验证回答。\n\n由 $a^2+b^2=c^2$，代入可得 **c = 5**。\n\n~~~python\nprint(3 ** 2 + 4 ** 2)\n~~~\n"
-        : "追问已收到。前一轮的截图和对话上下文都保留了。\n\n答案仍然是 **5**。";
+      : "## 第一步：理解问题\n\n截图已收到。这是本地模拟模型的验证回答。\n\n由 $a^2+b^2=c^2$，代入可得 **c = 5**。\n\n~~~python\nprint(3 ** 2 + 4 ** 2)\n~~~\n";
     for (
       let index = 0;
       index < content.length && !response.destroyed;
@@ -145,14 +146,16 @@ export async function createFixture(directory: string) {
     oldEnv[item.envKey] = process.env[item.envKey];
     delete process.env[item.envKey];
   }
-  const runtime = new Runtime(directory, {
+  const chat = new ChatService(directory, {
     legacyDirectory: path.join(directory, "no-legacy"),
   });
+  chat.start();
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900"><rect width="1440" height="900" fill="#f3f5f2"/><rect x="200" y="180" width="1040" height="540" rx="24" fill="white"/><text x="260" y="275" font-family="sans-serif" font-size="36" fill="#24392d">Mathematics · Practice 01</text><text x="260" y="370" font-family="sans-serif" font-size="28" fill="#52654c">A right triangle has sides a = 3, b = 4.</text><text x="260" y="425" font-family="sans-serif" font-size="28" fill="#52654c">Find the hypotenuse c, and explain each step.</text><path d="M300 610h280L300 480z" fill="none" stroke="#81936e" stroke-width="5"/><text x="420" y="645" font-size="24">4</text><text x="265" y="550" font-size="24">3</text><text x="430" y="525" font-size="24">c = ?</text></svg>';
   const captures: FixtureCapture[] = [];
+  let permission = "granted";
   const native: GatewayNative = {
-    permission: () => "granted",
+    permission: () => permission,
     displays: () => [
       { id: "1", name: "测试屏幕", width: 1440, height: 900, primary: true },
       { id: "2", name: "第二块屏幕", width: 1440, height: 900, primary: false },
@@ -177,36 +180,35 @@ export async function createFixture(directory: string) {
       };
     },
   };
-  const gateway = new Gateway(directory, native, runtime);
+  const gateway = new Gateway(directory, native, chat);
   await gateway.start();
   const url =
     "http://" + (process.env.SNAP_TEST_HOST || "127.0.0.1") + ":" + gateway.port;
-  try {
-    await runtime.start();
-  } finally {
-    for (const item of catalog.providers) {
-      if (oldEnv[item.envKey] === undefined) delete process.env[item.envKey];
-      else process.env[item.envKey] = oldEnv[item.envKey];
-    }
-  }
-  await runtime.saveProvider("alibaba", {
+  chat.providers.save("alibaba", {
     apiKey: "test-only-never-real",
     baseUrl: "http://127.0.0.1:" + address.port + "/v1",
   });
   return {
     url,
-    runtime,
+    chat,
     gateway,
     requests,
     closed,
     captures,
     providerUrl: "http://127.0.0.1:" + address.port + "/v1",
     pairingUrl: url + "/snap/pair#token=" + gateway.pairing.info().token,
-    async stop() {
+    setPermission(value: string): void {
+      permission = value;
+    },
+    async stop(): Promise<void> {
       await gateway.close();
-      await runtime.stop();
+      chat.stop();
       provider.closeAllConnections();
       await new Promise<void>((resolve) => provider.close(() => resolve()));
+      for (const [key, value] of Object.entries(oldEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     },
   };
 }

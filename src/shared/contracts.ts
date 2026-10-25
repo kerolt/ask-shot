@@ -64,6 +64,43 @@ export interface AvailableModels {
   available: boolean;
 }
 
+// ---- 内置聊天层 ----
+
+export interface ModelSummary {
+  id: string;
+  name: string;
+  providerName: string;
+  configured: boolean;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  images: string[];
+  model: string;
+  createdAt: number;
+}
+
+export interface PromptInfo {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export type ChatStreamEvent =
+  | { t: "start"; conversationId: string; userMessageId: string }
+  | { t: "delta"; text: string }
+  | { t: "done"; assistantMessageId: string; stopped: boolean }
+  | { t: "error"; error: string };
+
 export interface GatewayState {
   ready: boolean;
   error: string;

@@ -1,115 +1,16 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
-  customConnections,
-  isCustomProviderId,
-  normalizedConfig,
   parseApiKey,
   parseApiType,
   parseBaseUrl,
   parseCustomModels,
   parseCustomName,
-  removeConnection,
-  type OpenAIConfig,
-  type OpenAIProviderConfig,
 } from "../src/main/provider-config.ts";
-
-function provider(prefixId: string, models: string[]): OpenAIProviderConfig {
-  return {
-    enable: true,
-    model_ids: models,
-    prefix_id: prefixId,
-    tags: [{ name: prefixId }],
-    api_type: "chat",
-  };
-}
-
-function config(): OpenAIConfig {
-  return {
-    ENABLE_OPENAI_API: true,
-    OPENAI_API_BASE_URLS: [
-      "https://openai.example/v1",
-      "https://first.example/v1",
-      "https://second.example/v1",
-      "https://anthropic.example/v1",
-    ],
-    OPENAI_API_KEYS: ["openai-key", "first-key", "second-key", "anthropic-key"],
-    OPENAI_API_CONFIGS: {
-      "0": provider("openai", ["gpt"]),
-      "1": provider("custom-11111111", ["first-model"]),
-      "2": provider("custom-22222222", ["second-model"]),
-      "3": provider("anthropic", ["claude"]),
-    },
-  };
-}
-
-test("移除中间的自定义连接后重排地址、密钥与索引", () => {
-  const next = removeConnection(config(), 1);
-  assert.deepEqual(next.OPENAI_API_BASE_URLS, [
-    "https://openai.example/v1",
-    "https://second.example/v1",
-    "https://anthropic.example/v1",
-  ]);
-  assert.deepEqual(next.OPENAI_API_KEYS, [
-    "openai-key",
-    "second-key",
-    "anthropic-key",
-  ]);
-  assert.deepEqual(Object.keys(next.OPENAI_API_CONFIGS), ["0", "1", "2"]);
-  assert.equal(next.OPENAI_API_CONFIGS["0"].prefix_id, "openai");
-  assert.equal(next.OPENAI_API_CONFIGS["1"].prefix_id, "custom-22222222");
-  assert.equal(next.OPENAI_API_CONFIGS["2"].prefix_id, "anthropic");
-  assert.deepEqual(
-    customConnections(next).map((connection) => [
-      connection.index,
-      connection.prefixId,
-      connection.config.model_ids,
-    ]),
-    [[1, "custom-22222222", ["second-model"]]],
-  );
-});
-
-test("自定义连接只识别数字索引与固定格式前缀", () => {
-  assert.equal(isCustomProviderId("custom-12345678"), true);
-  assert.equal(isCustomProviderId("custom-1234"), false);
-  assert.equal(isCustomProviderId("openai"), false);
-  const legacy: OpenAIConfig = {
-    OPENAI_API_BASE_URLS: ["https://legacy.example/v1"],
-    OPENAI_API_KEYS: ["legacy-key"],
-    OPENAI_API_CONFIGS: {
-      "https://legacy.example/v1": provider("custom-33333333", ["legacy"]),
-    },
-  };
-  assert.deepEqual(customConnections(legacy), []);
-  const mixed = config();
-  mixed.OPENAI_API_CONFIGS["https://legacy.example/v1"] = provider(
-    "custom-33333333",
-    ["legacy"],
-  );
-  mixed.OPENAI_API_CONFIGS["custom-44444444"] = provider(
-    "custom-44444444",
-    ["named"],
-  );
-  assert.deepEqual(
-    customConnections(mixed).map((connection) => connection.prefixId),
-    ["custom-11111111", "custom-22222222"],
-  );
-});
-
-test("配置缺键时补齐空密钥并丢弃多余密钥", () => {
-  const next = normalizedConfig({
-    OPENAI_API_BASE_URLS: ["https://one.example/v1", "https://two.example/v1"],
-    OPENAI_API_KEYS: ["one"],
-    OPENAI_API_CONFIGS: {},
-  });
-  assert.deepEqual(next.OPENAI_API_KEYS, ["one", ""]);
-  const trimmed = normalizedConfig({
-    OPENAI_API_BASE_URLS: ["https://one.example/v1"],
-    OPENAI_API_KEYS: ["one", "two"],
-    OPENAI_API_CONFIGS: {},
-  });
-  assert.deepEqual(trimmed.OPENAI_API_KEYS, ["one"]);
-});
+import { ProviderStore } from "../src/main/chat/provider-store.ts";
 
 test("自定义服务的地址、密钥、名称、模型名与协议校验", () => {
   assert.equal(parseBaseUrl("https://example.com/v1/"), "https://example.com/v1");
@@ -118,7 +19,7 @@ test("自定义服务的地址、密钥、名称、模型名与协议校验", ()
     "http://127.0.0.1:8000/v1",
   );
   assert.throws(() => parseBaseUrl("file:///tmp/api"), /HTTP/);
-  assert.throws(() => parseBaseUrl("https://user:pass@example.com/v1"), /账号密码/);
+  assert.throws(() => parseBaseUrl("https://user:secret@example.com/v1"), /账号密码/);
   assert.throws(() => parseBaseUrl("https://example.com/v1?x=1"), /账号密码/);
   assert.throws(() => parseBaseUrl(""), /基础地址/);
 
@@ -147,4 +48,106 @@ test("自定义服务的地址、密钥、名称、模型名与协议校验", ()
   assert.equal(parseApiType(undefined, "responses"), "responses");
   assert.equal(parseApiType("chat"), "chat");
   assert.throws(() => parseApiType("ollama"), /协议/);
+});
+
+test("目录服务保存密钥与地址，移除后回到未配置状态", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-store-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const store = new ProviderStore(directory);
+  assert.equal(
+    store.info().providers.find((p) => p.id === "alibaba")?.configured,
+    false,
+  );
+  store.save("alibaba", {
+    apiKey: " sk-test ",
+    baseUrl: "https://dashproxy.example/compatible-mode/v1",
+  });
+  const alibaba = store.info().providers.find((p) => p.id === "alibaba")!;
+  assert.equal(alibaba.configured, true);
+  assert.equal(alibaba.baseUrl, "https://dashproxy.example/compatible-mode/v1");
+  assert.equal(store.entry("alibaba")?.apiKey, "sk-test");
+  store.save("alibaba", {
+    apiKey: "",
+    baseUrl: "https://dashproxy.example/compatible-mode/v1",
+    remove: true,
+  });
+  assert.equal(
+    store.info().providers.find((p) => p.id === "alibaba")?.configured,
+    false,
+  );
+  assert.equal(store.entry("alibaba")?.apiKey, "");
+});
+
+test("自定义服务创建、去重、编辑与移除，配置在重启后恢复", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-store-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const store = new ProviderStore(directory);
+  store.save("custom", {
+    name: "实验室",
+    baseUrl: "http://127.0.0.1:9000/v1",
+    apiKey: "local-key",
+    apiType: "chat",
+    models: ["first-model", "second-model"],
+  });
+  // 相同地址与模型名不会重复创建
+  store.save("custom", {
+    baseUrl: "http://127.0.0.1:9000/v1",
+    models: ["first-model", "second-model"],
+  });
+  assert.equal(store.info().providers.filter((p) => p.custom).length, 1);
+  const custom = store.info().providers.find((p) => p.custom)!;
+  assert.equal(custom.name, "实验室");
+  assert.deepEqual(custom.models, ["first-model", "second-model"]);
+
+  const reopened = new ProviderStore(directory);
+  const again = reopened.info().providers.find((p) => p.custom)!;
+  assert.equal(again.id, custom.id);
+  assert.equal(again.baseUrl, "http://127.0.0.1:9000/v1");
+
+  reopened.save(custom.id, {
+    name: "实验室 2",
+    baseUrl: "http://127.0.0.1:9000/v1",
+    apiKey: "",
+    apiType: "responses",
+    models: ["first-model", "third-model"],
+  });
+  const edited = reopened.info().providers.find((p) => p.custom)!;
+  assert.equal(edited.name, "实验室 2");
+  assert.equal(edited.apiType, "responses");
+  assert.deepEqual(edited.models, ["first-model", "third-model"]);
+
+  reopened.save(custom.id, { remove: true });
+  assert.equal(reopened.info().providers.some((p) => p.custom), false);
+});
+
+test("旧版密钥与中转地址只读导入一次，本机保存优先", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-legacy-"));
+  const legacy = path.join(directory, "legacy");
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(
+    path.join(legacy, "api_keys.json"),
+    JSON.stringify({ OpenaiApiKey: "legacy-openai-key" }),
+  );
+  fs.writeFileSync(
+    path.join(legacy, "proxy_api.json"),
+    JSON.stringify({
+      enabled: true,
+      apis: { openai: "https://proxy.example/v1" },
+    }),
+  );
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const store = new ProviderStore(path.join(directory, "data"), {
+    legacyDirectory: legacy,
+  });
+  assert.equal(store.entry("openai")?.apiKey, "legacy-openai-key");
+  assert.equal(store.entry("openai")?.baseUrl, "https://proxy.example/v1");
+  // 再次构造（模拟重启）时不会再覆盖已保存配置
+  store.save("openai", {
+    apiKey: "new-key",
+    baseUrl: "https://api.openai.com/v1",
+  });
+  const reopened = new ProviderStore(path.join(directory, "data"), {
+    legacyDirectory: legacy,
+  });
+  assert.equal(reopened.entry("openai")?.apiKey, "new-key");
 });
