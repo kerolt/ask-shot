@@ -3,14 +3,16 @@ import { _electron as electron, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import catalogConfig from "../config/providers.json" with { type: "json" };
-import type { Catalog } from "../desktop/contracts.ts";
-import { buildWeb } from "./build-web.ts";
+import type { Catalog } from "../src/main/contracts.ts";
+import { build as buildElectronApp } from "electron-vite";
+import { buildPhone } from "./build-phone.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const catalog = catalogConfig as unknown as Catalog;
 
 async function main(): Promise<void> {
-  await buildWeb();
+  await buildPhone();
+  await buildElectronApp();
   const directory = path.join(
     root,
     ".test-data",
@@ -20,6 +22,9 @@ async function main(): Promise<void> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env))
     if (value !== undefined) env[key] = value;
+  // 在 Electron 宿主（如代理/CI 环境）里继承的该变量会让子进程以纯 Node
+  // 模式启动，拿不到 electron 内置模块。
+  delete env.ELECTRON_RUN_AS_NODE;
   env.SNAP_DATA_DIR = directory;
   env.SNAP_LEGACY_DIR = path.join(directory, "no-legacy");
   for (const provider of catalog.providers) env[provider.envKey] = "";

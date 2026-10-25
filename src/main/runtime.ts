@@ -4,7 +4,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import catalogConfig from "../config/providers.json" with { type: "json" };
+import catalogConfig from "../../config/providers.json" with { type: "json" };
 import type {
   Catalog,
   CatalogProvider,
@@ -31,7 +31,8 @@ import {
 import { scope } from "./product-scope.ts";
 
 export const VERSION = "0.12.2";
-const ROOT = path.resolve(import.meta.dirname, "..");
+// 与 src/main/index.ts 相同的两层回溯约定，见该文件注释。
+const ROOT = path.resolve(import.meta.dirname, "../..");
 const catalog = catalogConfig as unknown as Catalog;
 
 interface AuthResponse {

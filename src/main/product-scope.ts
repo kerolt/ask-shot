@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import scopeConfig from "../config/product-scope.json" with { type: "json" };
+import scopeConfig from "../../config/product-scope.json" with { type: "json" };
 
 export interface ProductScope {
   maxImages: number;

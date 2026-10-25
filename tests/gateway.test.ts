@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { GatewayNative, GatewayRuntime } from "../desktop/contracts.ts";
-import { Gateway } from "../desktop/gateway.ts";
-import { COOKIE } from "../desktop/pairing.ts";
+import type { GatewayNative, GatewayRuntime } from "../src/main/contracts.ts";
+import { Gateway } from "../src/main/gateway.ts";
+import { COOKIE } from "../src/main/pairing.ts";
 
 function runtimeStub(): GatewayRuntime {
   return {

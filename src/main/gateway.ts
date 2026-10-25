@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-const ASSETS = path.resolve(import.meta.dirname, "../web");
+const ASSETS = path.resolve(import.meta.dirname, "../../out/phone");
 const extension =
   '<link rel="stylesheet" href="/snap/assets/mobile.css"><script type="module" src="/snap/assets/extension.js"></script>';
 
@@ -151,7 +151,7 @@ export class Gateway {
       response.sendFile(
         path.resolve(
           import.meta.dirname,
-          "../node_modules/cropperjs/dist/cropper.min.js",
+          "../../node_modules/cropperjs/dist/cropper.min.js",
         ),
       ),
     );
@@ -159,7 +159,7 @@ export class Gateway {
       response.sendFile(
         path.resolve(
           import.meta.dirname,
-          "../node_modules/cropperjs/dist/cropper.min.css",
+          "../../node_modules/cropperjs/dist/cropper.min.css",
         ),
       ),
     );

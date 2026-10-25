@@ -20,7 +20,7 @@ npm start
 
 `setup` 优先使用 uv 创建 `.runtime` 并准备 Python 3.12；没有 uv 时，macOS 使用 `python3.12`、Windows 使用 `py -3.12`。首次安装需要联网下载 Electron、Python 运行环境与聊天框架。后续使用不需要 Docker。
 
-源码使用 TypeScript 与 ES module。Node 22.18+ 和 Electron 44 内置的 Node 24 直接执行 `.ts`；手机网页与桌面窗口的浏览器脚本由 esbuild 在启动前生成到 `web/*.js` 和 `desktop/ui/app.js`，这些生成文件不进入版本库。
+源码使用 TypeScript 与 ES module，目录遵循 electron-vite 规范：`src/main` 主进程、`src/preload` 预加载、`src/renderer` 桌面窗口、`src/phone` 手机页面、`src/shared` 共享模块。`npm run build` 通过 electron-vite 与 Vite 生成到 `out/`（不进入版本库）；`npm run dev` 在此基础上监视改动并自动重启。单元测试仍由 Node 22.18+ 直接执行 `.ts` 源码。
 
 ## 打包 macOS 应用
 
@@ -68,7 +68,8 @@ npm run package:mac
 ```sh
 npm run check      # TypeScript 类型、浏览器构建、模型目录与产品开关
 npm test           # Node 配对与网关测试
-npm run build      # 单独生成浏览器脚本
+npm run build      # 生成 out/（主进程、桌面窗口与手机页面）
+npm run dev        # 构建并以监视模式启动桌面 App
 npx playwright install chromium webkit
 npm run test:ui
 npm run test:desktop
@@ -76,14 +77,16 @@ npm run test:desktop
 
 浏览器测试使用真实 Open WebUI 和本地模拟模型，**不使用真实 API Key、不调用外部模型**。桌面检查使用独立数据目录，实际调用本机截屏。验证范围和限制见 [验收记录](docs/verification.md)。
 
-| 目录          | 职责                                          |
-| ------------- | --------------------------------------------- |
-| `desktop/`    | Electron 生命周期、系统截屏、局域网配对与代理 |
-| `desktop/ui/` | 桌面连接窗口                                  |
-| `web/`        | 手机配对、模型初设、截图附件与框选扩展        |
-| `shared/`     | 共享类型与浏览器 DOM 辅助                     |
-| `runtime/`    | 固定版本的 Open WebUI 启动入口与依赖          |
-| `config/`     | 模型目录与提示词种子                          |
-| `tests/`      | 配对测试、真实框架浏览器流程及模拟模型        |
+| 目录             | 职责                                          |
+| ---------------- | --------------------------------------------- |
+| `src/main/`      | Electron 主进程：生命周期、系统截屏、局域网配对与代理 |
+| `src/preload/`   | 桌面窗口的窄 IPC 预加载                       |
+| `src/renderer/`  | 桌面连接窗口                                  |
+| `src/phone/`     | 手机配对、模型初设、截图附件与框选扩展        |
+| `src/shared/`    | 共享类型与浏览器 DOM 辅助                     |
+| `runtime/`       | 固定版本的 Open WebUI 启动入口与依赖          |
+| `config/`        | 模型目录与提示词种子                          |
+| `resources/`     | 应用图标与打包静态资源                        |
+| `tests/`         | 配对测试、真实框架浏览器流程及模拟模型        |
 
 本项目遵循仓库的 [MIT License](LICENSE)。Open WebUI 是单独安装的第三方组件，保留其界面标识与许可要求；见 [第三方说明](THIRD_PARTY_NOTICES.md)。

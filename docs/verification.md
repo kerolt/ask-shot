@@ -29,6 +29,13 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-25 electron-vite 目录重构
+
+- 源码迁移到 electron-vite 规范目录：`src/main`（主进程）、`src/preload`（CJS 输出 `out/preload/index.cjs`）、`src/renderer`（桌面窗口）、`src/phone`（手机页面与聊天扩展）、`src/shared`；图标与静态资源移入 `resources/`。
+- 构建从自写 esbuild 脚本改为 electron-vite + Vite：主进程与 preload 打包进 `out/`，手机页面输出到 `out/phone` 并由网关在 `/snap/assets` 提供；单元测试仍由 Node 直接执行 `src/main/*.ts`。
+- `npm run check`、`npm test`（10 项）、Chromium 与 WebKit 共 22 项浏览器流程全部通过；`npm run test:desktop` 实际启动 App，运行层就绪、暂停恢复与关闭到托盘正常。本次运行终端未获 macOS 录屏授权，原生截屏按预期返回权限提示，未验证实际画面。
+- 冒烟脚本会剔除继承的 `ELECTRON_RUN_AS_NODE` 环境变量，避免在 Electron 宿主环境中以纯 Node 模式启动导致误报。
+
 ## 2026-10-24 自定义端点与模型名
 
 - `npm run check` 通过：类型检查、浏览器构建、模型目录与产品开关。

@@ -1,4 +1,4 @@
-@import url('../../web/tokens.css');
+@import url('../../phone/tokens.css');
 :root { font-family: var(--snap-font); font-size: 13px; font-synthesis: none; color: var(--snap-ink); background: white; }
 * { box-sizing: border-box; }
 body { display: flex; margin: 0; height: 100vh; overflow: hidden; }

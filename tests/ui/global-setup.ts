@@ -1,5 +1,5 @@
-import { buildWeb } from "../../scripts/build-web.ts";
+import { buildPhone } from "../../scripts/build-phone.ts";
 
 export default async function globalSetup(): Promise<void> {
-  await buildWeb();
+  await buildPhone();
 }

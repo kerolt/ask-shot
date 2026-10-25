@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import catalogConfig from "../config/providers.json" with { type: "json" };
 import scopeConfig from "../config/product-scope.json" with { type: "json" };
-import type { Catalog } from "../desktop/contracts.ts";
-import type { ProductScope } from "../desktop/product-scope.ts";
-import { buildWeb } from "./build-web.ts";
+import type { Catalog } from "../src/main/contracts.ts";
+import type { ProductScope } from "../src/main/product-scope.ts";
+import { buildPhone } from "./build-phone.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -25,14 +25,14 @@ const typed = spawnSync(process.execPath, [tsc, "--noEmit"], {
 });
 if (typed.status !== 0) process.exit(typed.status || 1);
 
-for (const directory of ["desktop", "web", "scripts", "tests", "shared"]) {
+for (const directory of ["src", "scripts", "tests"]) {
   for (const file of walk(path.join(ROOT, directory))) {
     if (/\.(cjs|mjs|cts|mts)$/.test(file))
       throw new Error("不允许的模块后缀：" + path.relative(ROOT, file));
   }
 }
 
-await buildWeb();
+await buildPhone();
 
 const catalog = catalogConfig as unknown as Catalog;
 const ids = new Set<string>();

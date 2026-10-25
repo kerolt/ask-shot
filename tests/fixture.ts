@@ -2,9 +2,9 @@ import http from "node:http";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import catalogConfig from "../config/providers.json" with { type: "json" };
-import type { Catalog, GatewayNative } from "../desktop/contracts.ts";
-import { Gateway } from "../desktop/gateway.ts";
-import { Runtime } from "../desktop/runtime.ts";
+import type { Catalog, GatewayNative } from "../src/main/contracts.ts";
+import { Gateway } from "../src/main/gateway.ts";
+import { Runtime } from "../src/main/runtime.ts";
 
 const catalog = catalogConfig as unknown as Catalog;
 

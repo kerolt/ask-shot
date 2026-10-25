@@ -12,7 +12,7 @@ import {
   removeConnection,
   type OpenAIConfig,
   type OpenAIProviderConfig,
-} from "../desktop/provider-config.ts";
+} from "../src/main/provider-config.ts";
 
 function provider(prefixId: string, models: string[]): OpenAIProviderConfig {
   return {

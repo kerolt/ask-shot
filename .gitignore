@@ -144,6 +144,5 @@ playwright-report/
 .test-data/
 .runtime/
 
-# 浏览器构建产物（npm run build 生成）
-/web/*.js
-/desktop/ui/app.js
+# 构建产物（electron-vite / vite 生成）
+/out/

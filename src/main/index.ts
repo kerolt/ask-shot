@@ -16,8 +16,10 @@ import { createNative } from "./native.ts";
 import { addresses } from "./network.ts";
 import { Runtime } from "./runtime.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const page = path.join(import.meta.dirname, "ui/index.html");
+// src/main 与 out/main 同为两层深度；node --test 直接执行源码与 electron-vite
+// 产物（out/main/index.js）都能用同一条相对路径回到仓库/应用根目录。
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const page = path.join(ROOT, "out/renderer/index.html");
 let window: BrowserWindow | undefined;
 let tray: Tray | null = null;
 let runtime: Runtime | undefined;
@@ -128,7 +130,7 @@ async function start(): Promise<void> {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(import.meta.dirname, "preload.ts"),
+      preload: path.join(ROOT, "out/preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,

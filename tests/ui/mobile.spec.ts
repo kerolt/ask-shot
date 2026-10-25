@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createFixture } from "../fixture.ts";
 import type { Fixture, MessagePart } from "../fixture.ts";
-import type { ProvidersInfo } from "../../shared/contracts.ts";
+import type { ProvidersInfo } from "../../src/shared/contracts.ts";
 
 let fixture: Fixture;
 let directory: string;

@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { packager } from "@electron/packager";
-import { buildWeb } from "./build-web.ts";
+import { build as buildElectronApp } from "electron-vite";
+import { buildPhone } from "./build-phone.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const build = path.join(root, "build");
@@ -59,7 +60,8 @@ async function main(): Promise<void> {
     console.error("这个打包脚本只处理 macOS 应用。");
     process.exit(1);
   }
-  await buildWeb();
+  await buildPhone();
+  await buildElectronApp();
 
   const venv = path.join(root, ".runtime");
   const pythonLink = path.join(venv, "bin/python");
@@ -79,13 +81,13 @@ async function main(): Promise<void> {
   fs.mkdirSync(stage, { recursive: true });
 
   console.log("复制项目文件…");
+  // 运行层已打包进 out/（主进程、preload、桌面窗口与手机页面产物），
+  // 源码目录不需要进入应用包。
   for (const entry of [
-    "desktop",
-    "web",
-    "shared",
+    "out",
     "runtime",
     "config",
-    "static",
+    "resources",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "package.json",
@@ -142,7 +144,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(iconset, { recursive: true });
   run(
     "sips",
-    ["-s", "format", "png", path.join(root, "app.ico"), "--out", iconPng],
+    ["-s", "format", "png", path.join(root, "resources/app.ico"), "--out", iconPng],
     root,
     "ignore",
   );
