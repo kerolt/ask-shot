@@ -92,6 +92,16 @@ async function main(): Promise<void> {
       return { visible: window.isVisible(), destroyed: window.isDestroyed() };
     });
     expect(closeToTray).toEqual({ visible: false, destroyed: false });
+    // 回归：菜单需含「关闭窗口」（close role 自带 Cmd+W，触控板手势与
+    // 系统 App 快捷键也按此标题匹配）。
+    const closeItem = await app.evaluate(({ Menu }) => {
+      for (const top of Menu.getApplicationMenu()?.items ?? [])
+        for (const item of top.submenu?.items ?? [])
+          if (item.label === "关闭窗口")
+            return { role: item.role, visible: item.visible };
+      return null;
+    });
+    expect(closeItem).toEqual({ role: "close", visible: true });
     // 回归：窗口销毁后 Dock 激活 / 二次启动事件不得触碰已销毁窗口。
     // 修复前这里抛 "TypeError: Object has been destroyed"。
     await app.evaluate(({ app, BrowserWindow }) => {

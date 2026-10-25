@@ -218,7 +218,17 @@ async function start(): Promise<void> {
         ],
       },
       { role: "editMenu", label: "编辑" },
-      { role: "windowMenu", label: "窗口" },
+      {
+        label: "窗口",
+        submenu: [
+          { role: "minimize", label: "最小化" },
+          // Cmd+W 依赖此菜单项生效；触控板手势 / 系统 App 快捷键同样按标题匹配它。
+          { role: "close", label: "关闭窗口" },
+          { role: "zoom", label: "缩放" },
+          { type: "separator" },
+          { role: "front", label: "前置全部窗口" },
+        ],
+      },
     ]),
   );
   try {
