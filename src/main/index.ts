@@ -343,11 +343,28 @@ app.on("before-quit", (event) => {
   quitting = true;
   if (shutDown) return;
   event.preventDefault();
-  Promise.allSettled([gateway?.close(), chat?.stop()]).then(() => {
+  // Electron 在 before-quit 被 preventDefault 后，收尾完成再次 app.quit()
+  // 不会走到 will-quit（实测停在 window-all-closed，Dock 图标残留），
+  // 因此收尾后直接退出进程；看门狗保证收尾卡住时也能退出。
+  const finish = (): void => {
+    if (shutDown) return;
     shutDown = true;
-    hotkeys?.unregisterAll();
-    tray?.destroy();
-    app.quit();
+    try {
+      hotkeys?.unregisterAll();
+    } catch {
+      /* 退出路径上的清理失败不阻塞退出 */
+    }
+    try {
+      tray?.destroy();
+    } catch {
+      /* 同上 */
+    }
+    app.exit(0);
+  };
+  const watchdog = setTimeout(finish, 3000);
+  void Promise.allSettled([gateway?.close(), chat?.stop()]).then(() => {
+    clearTimeout(watchdog);
+    finish();
   });
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const)

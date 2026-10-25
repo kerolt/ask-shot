@@ -100,7 +100,9 @@ async function main(): Promise<void> {
       app.emit("second-instance", [], process.cwd());
     });
     // 退出阶段回归：quit 期间的事件回调不得触碰已销毁窗口
-    // （"Object has been destroyed" 未捕获异常），进程需干净退出。
+    // （"Object has been destroyed" 未捕获异常），且进程须在时限内退出
+    // （回归：before-quit 被 preventDefault 后再次 app.quit() 卡死、
+    // Dock 图标残留只能右键退出的问题）。
     let output = "";
     const collect = (chunk: Buffer): void => {
       output += chunk.toString();
@@ -108,7 +110,17 @@ async function main(): Promise<void> {
     app.process().stdout?.on("data", collect);
     app.process().stderr?.on("data", collect);
     await app.evaluate(({ app }) => app.quit());
-    await app.close();
+    await new Promise<void>((resolve, reject) => {
+      if (app.process().exitCode !== null) return resolve();
+      const deadline = setTimeout(
+        () => reject(new Error("退出超时：quit 后进程未在 8 秒内退出")),
+        8000,
+      );
+      app.process().once("exit", () => {
+        clearTimeout(deadline);
+        resolve();
+      });
+    });
     expect(output).not.toContain("Object has been destroyed");
     expect(output).not.toContain("Uncaught Exception");
     const report = {
