@@ -36,7 +36,7 @@ export function HostPanel({
       <div
         className={
           "flex h-14 shrink-0 items-center gap-2.5 px-6 [-webkit-app-region:drag] " +
-          (isDarwin ? "pl-[84px]" : "")
+          (isDarwin ? "pl-[96px]" : "")
         }
       >
         <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -158,7 +158,7 @@ export function HostPanel({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border px-6 py-3.5 text-xs text-muted-foreground">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-t border-border px-6 text-xs text-muted-foreground">
         <span aria-hidden="true">↳</span>
         <span id="background-note">
           {state?.backgroundAvailable === false

@@ -247,7 +247,7 @@ export function App() {
           </div>
         </main>
 
-        <footer className="flex items-center justify-between border-t border-border bg-card px-6 py-3">
+        <footer className="flex h-14 shrink-0 items-center justify-between border-t border-border bg-card px-6">
           <Button
             id="preview"
             variant="ghost"

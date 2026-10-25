@@ -98,16 +98,11 @@ async function main(): Promise<void> {
 
   console.log("生成 macOS 应用图标…");
   const iconset = path.join(build, "icon.iconset");
-  const iconPng = path.join(build, "icon-source.png");
+  // 图标源是仓库里的扫描图形 PNG（与界面标题栏 logo 一致），不再从 ico 转换。
+  const iconPng = path.join(root, "resources/app-icon.png");
   const icns = path.join(build, "icon.icns");
   fs.rmSync(iconset, { recursive: true, force: true });
   fs.mkdirSync(iconset, { recursive: true });
-  run(
-    "sips",
-    ["-s", "format", "png", path.join(root, "resources/app.ico"), "--out", iconPng],
-    root,
-    "ignore",
-  );
   const variants: Array<[string, number]> = [
     ["icon_16x16.png", 16],
     ["icon_16x16@2x.png", 32],
