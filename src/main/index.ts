@@ -275,12 +275,14 @@ async function start(): Promise<void> {
         if (native.permission() !== "granted")
           throw new Error("未获得屏幕录制权限，无法使用快捷键截图");
         const shot = await native.capture();
-        await chatInstance.sendCapture(binding.promptId, shot.image);
+        const sent = await chatInstance.sendCapture(binding.promptId, shot.image);
         notifyWindow({
           text:
             "已按「" +
             promptName(binding.promptId) +
-            "」发送截图新对话，手机上可查看。",
+            "」发送截图" +
+            (sent.appended ? "到手机当前对话" : "为新对话") +
+            "，手机上可查看。",
           error: false,
         });
       } catch (error) {

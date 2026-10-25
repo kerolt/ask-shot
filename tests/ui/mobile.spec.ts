@@ -343,3 +343,29 @@ test("模型设置页可添加自定义服务，模型名每行一个", async ({
   await waitForReply(page, before);
   expect(lastRequest().model).toContain("extra-a");
 });
+
+test("快捷键截图追加到手机当前打开的对话", async ({ page }) => {
+  await page.goto(fixture.pairingUrl);
+  await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
+  // 基座会话在用例间累积：以“本次只新增一个对话”为基准。
+  const conversationsBefore = fixture.chat.list().length;
+  await page.locator("#chat-input").fill("手机上的问题");
+  const before = await page.locator(".markdown").count();
+  await page.locator("#snap-send").click();
+  await waitForReply(page, before);
+  const afterReply = await page.locator(".markdown").count();
+  // 模拟电脑快捷键：与快捷键回调同一条 sendCapture 路径。
+  const sent = await fixture.chat.sendCapture(
+    "pattern_reasoning",
+    "data:image/png;base64,iVBORw0KGgo=",
+  );
+  expect(sent.appended).toBe(true);
+  // 只有手机自己这一条新建了对话；快捷键问答追加进同一对话。
+  expect(fixture.chat.list()).toHaveLength(conversationsBefore + 1);
+  // 轮询（≤5s）会把追加的回答刷进当前对话视图。
+  await expect(page.locator(".markdown")).toHaveCount(afterReply + 1, {
+    timeout: 15000,
+  });
+  // 追加而不是新建：不应弹出“电脑发来新对话”提示。
+  await expect(page.getByText(/电脑发来新对话/)).toHaveCount(0);
+});

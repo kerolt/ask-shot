@@ -99,6 +99,15 @@ export function ChatApp() {
     }).catch(() => undefined);
   }, [modelId]);
 
+  // 当前打开的对话上报给电脑：快捷键截图会追加到这个对话。
+  useEffect(() => {
+    void fetch("/api/current-conversation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Snap-Client": "mobile" },
+      body: JSON.stringify({ id: currentId }),
+    }).catch(() => undefined);
+  }, [currentId]);
+
   const showToast = useCallback((next: Toast, ms = 3000) => {
     setToast(next);
     const timer = setTimeout(() => setToast(null), ms);
@@ -169,6 +178,26 @@ export function ChatApp() {
           );
           for (const item of data.conversations)
             seenConversations.current.add(item.id);
+          // 电脑快捷键可能向当前对话追加消息：空闲时刷新消息列表。
+          const current = currentIdRef.current;
+          if (current && !streamingId.current) {
+            void fetch("/api/conversations/" + current + "/messages", {
+              headers: { "X-Snap-Client": "mobile" },
+            })
+              .then(async (response) => {
+                if (!response.ok) throw new Error("刷新失败");
+                return (await response.json()) as { messages: ChatMessage[] };
+              })
+              .then((payload) => {
+                if (
+                  currentIdRef.current === current &&
+                  !streamingId.current &&
+                  payload.messages.length
+                )
+                  setMessages(payload.messages);
+              })
+              .catch(() => undefined);
+          }
           if (!fresh || fresh.id === currentIdRef.current) return;
           // 电脑快捷键发送的新对话：空闲时直接打开，阅读中提示跳转。
           if (!currentIdRef.current && !streamingId.current) void open(fresh.id);

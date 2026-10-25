@@ -31,13 +31,13 @@ HTTP 局域网链路没有传输加密，不提供公网反向代理部署方案
 
 四个页面都是 React + Tailwind 应用，由 Vite 生成到 `out/phone`，网关在 `/snap/assets` 下提供静态资源：`/`（聊天）、`/snap/pair`（配对）、`/snap/models`（模型设置）、等待页（暂停 / 未就绪时返回）。
 
-聊天页通过 `/api/*` 与网关交互：模型列表（未配置密钥的禁用）、提示词列表、会话增删改查、流式对话（SSE，含 start / delta / done / error 帧）与停止。截图通过 `/snap/api/capture` 由电脑截屏后返回 data URL；框选在手机端用本地 Cropper.js 裁剪。附件按顺序编号，可预览、删除与清空，10 秒内可撤销；一次最多 `config/product-scope.json` 的 `maxImages`（12 张）。页面每 5 秒轮询状态与会话列表：暂停、断连、权限不足显示横幅并禁用截屏；电脑快捷键产生的新对话在空闲时自动打开、阅读中提示跳转。手机最近使用的模型同步到 `/api/settings`，作为快捷键截图的默认模型。
+聊天页通过 `/api/*` 与网关交互：模型列表（未配置密钥的禁用）、提示词列表、会话增删改查、流式对话（SSE，含 start / delta / done / error 帧）与停止。截图通过 `/snap/api/capture` 由电脑截屏后返回 data URL；框选在手机端用本地 Cropper.js 裁剪。附件按顺序编号，可预览、删除与清空，10 秒内可撤销；一次最多 `config/product-scope.json` 的 `maxImages`（12 张）。页面每 5 秒轮询状态与会话列表：暂停、断连、权限不足显示横幅并禁用截屏；电脑快捷键产生的新对话在空闲时自动打开、阅读中提示跳转；快捷键追加到当前对话的消息也会在同一轮询里刷新。当前打开的对话通过 `/api/current-conversation` 上报，快捷键截图追加到该对话；手机最近使用的模型同步到 `/api/settings`，作为快捷键截图的默认模型。
 
 回答渲染使用 react-markdown + remark-math + KaTeX + highlight.js，全部本地打包，无 CDN。
 
 ## 全局快捷键
 
-`src/main/hotkeys.ts` 通过 Electron `globalShortcut` 注册（macOS / Windows 通用），绑定保存在 userData 的 `hotkeys.json`，默认 `Ctrl+Alt+X → ACM_hard`、`Ctrl+Alt+V → pattern_reasoning`。按下即截屏并按绑定提示词自动发送到默认模型；结果通过 IPC 事件在桌面窗口提示。注册冲突不阻塞其他快捷键，错误展示在窗口的快捷键列表里。
+`src/main/hotkeys.ts` 通过 Electron `globalShortcut` 注册（macOS / Windows 通用），绑定保存在 userData 的 `hotkeys.json`，默认 `Ctrl+Alt+X → ACM_hard`、`Ctrl+Alt+V → pattern_reasoning`。按下即截屏并按绑定提示词发送到默认模型，问答**追加到手机当前打开的对话**（手机未打开任何对话时新建）；结果通过 IPC 事件在桌面窗口提示。注册冲突不阻塞其他快捷键，错误展示在窗口的快捷键列表里。
 
 ## 模型目录与协议
 

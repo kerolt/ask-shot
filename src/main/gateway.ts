@@ -285,6 +285,27 @@ export class Gateway {
       const prompts: PromptInfo[] = this.chat.promptList();
       response.json({ prompts });
     });
+    // 手机端上报当前打开的对话：快捷键截图会追加到这个对话。
+    this.app.post(
+      "/api/current-conversation",
+      requireChat,
+      express.json({ limit: "1kb" }),
+      (request: Request, response: Response) => {
+        try {
+          const id = request.body?.id;
+          if (id !== undefined && typeof id !== "string")
+            throw new Error("对话 ID 格式不正确");
+          this.chat.setCurrentConversation(
+            typeof id === "string" ? id.slice(0, 64) || null : null,
+          );
+          response.json({ success: true });
+        } catch (error) {
+          response.status(400).json({
+            error: error instanceof Error ? error.message : "保存失败",
+          });
+        }
+      },
+    );
     this.app.get("/api/conversations", requireChat, (_request, response) => {
       const conversations: ConversationSummary[] = this.chat.list();
       response.json({ conversations });

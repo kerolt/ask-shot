@@ -48,6 +48,8 @@ export class ChatService {
   directory: string;
   private settings: ServiceSettings;
   private active = new Map<string, AbortController>();
+  // 手机端上报的“当前打开的对话”：快捷键截图追加到这里，避免每次新建。
+  private phoneConversation?: string;
   private prompts: Record<string, PromptSeed> = promptsConfig as Record<
     string,
     PromptSeed
@@ -147,20 +149,46 @@ export class ChatService {
     writeJson(path.join(this.directory, "settings.json"), this.settings);
   }
 
-  // 快捷键截图发送：使用默认模型与绑定提示词，自动创建新对话。
-  async sendCapture(promptId: string, image: string): Promise<string> {
+  setCurrentConversation(id: string | null): void {
+    if (id && !this.conversations.exists(id))
+      throw new Error("对话不存在");
+    this.phoneConversation = id || undefined;
+  }
+
+  currentConversation(): string | undefined {
+    return this.phoneConversation &&
+      this.conversations.exists(this.phoneConversation)
+      ? this.phoneConversation
+      : undefined;
+  }
+
+  // 快捷键截图发送：使用默认模型与绑定提示词，追加到手机当前打开的
+  // 对话；手机没有打开任何对话时才新建。
+  async sendCapture(
+    promptId: string,
+    image: string,
+  ): Promise<{ conversationId: string; appended: boolean }> {
     const modelId = this.defaultModel();
     if (!modelId || !resolveModel(this.providers, modelId))
       throw new Error("尚未选择可用模型，请先在手机上发起一次对话");
+    const target = this.currentConversation();
+    let conversationId = target || "";
     let failure = "";
     await this.stream(
-      { model: modelId, content: "", images: [image], promptId },
+      {
+        model: modelId,
+        content: "",
+        images: [image],
+        promptId,
+        conversationId: target,
+      },
       (event) => {
+        if (event.t === "start") conversationId = event.conversationId;
         if (event.t === "error") failure = event.error;
       },
     );
     if (failure) throw new Error(failure);
-    return modelId;
+    return { conversationId, appended: Boolean(target) };
   }
 
   // 流式对话。emit 由网关的 SSE 路由提供；返回后流已结束（完成、停止或失败）。

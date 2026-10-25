@@ -50,6 +50,7 @@ export interface GatewayChat {
   history(id: string): ChatMessage[];
   defaultModel(): string;
   setDefaultModel(modelId: string): void;
+  setCurrentConversation(id: string | null): void;
   stopStream(conversationId: string): void;
   stream(
     request: ChatRequest,

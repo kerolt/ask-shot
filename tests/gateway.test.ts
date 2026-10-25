@@ -24,6 +24,7 @@ function chatStub(): GatewayChat {
     history: () => [],
     defaultModel: () => "",
     setDefaultModel: () => {},
+    setCurrentConversation: () => {},
     stopStream: () => {},
     stream: async () => {
       throw new Error("测试不应发起对话");
@@ -170,6 +171,62 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
     401,
   );
   assert.equal(captures, 1);
+});
+
+test("手机上报当前打开的对话，非法 ID 被拒绝", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-current-"));
+  const native: GatewayNative = {
+    permission: () => "granted",
+    displays: () => [],
+    capture: async () => ({
+      image: "test",
+      width: 1,
+      height: 1,
+      displayId: "1",
+    }),
+  };
+  const reported: Array<string | null> = [];
+  const chat = {
+    ...chatStub(),
+    setCurrentConversation: (id: string | null) => {
+      reported.push(id);
+    },
+  };
+  const gateway = new Gateway(directory, native, chat);
+  await gateway.start();
+  t.after(async () => {
+    await gateway.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const url = "http://127.0.0.1:" + gateway.port;
+  assert.equal(
+    (await fetch(url + "/api/current-conversation", { method: "POST" })).status,
+    401,
+  );
+  const code = gateway.pairing.info().token;
+  const response = await fetch(url + "/snap/api/pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Snap-Client": "mobile" },
+    body: JSON.stringify({ credential: code, name: "测试手机" }),
+  });
+  const headers = {
+    Cookie: response.headers.get("set-cookie")!.split(";")[0],
+    "X-Snap-Client": "mobile",
+    "Content-Type": "application/json",
+  };
+  const send = async (body: string): Promise<number> =>
+    (
+      await fetch(url + "/api/current-conversation", {
+        method: "POST",
+        headers,
+        body,
+      })
+    ).status;
+  assert.equal(await send(JSON.stringify({ id: "conv-1" })), 200);
+  assert.equal(await send(JSON.stringify({ id: "" })), 200);
+  assert.equal(await send(JSON.stringify({})), 200);
+  assert.equal(await send(JSON.stringify({ id: 42 })), 400);
+  assert.deepEqual(reported, ["conv-1", null, null]);
 });
 
 test("重启复用局域网端口，被占用时重新选择", async (t) => {
