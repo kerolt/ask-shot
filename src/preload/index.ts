@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { SnapBridge } from "../shared/contracts.ts";
+import type { HotkeyBinding, PromptInfo, SnapBridge } from "../shared/contracts.ts";
 
 const bridge: SnapBridge = {
   state: () => ipcRenderer.invoke("snap:state"),
@@ -12,6 +12,19 @@ const bridge: SnapBridge = {
   copyAddress: () => ipcRenderer.invoke("snap:copy"),
   openPhonePreview: () => ipcRenderer.invoke("snap:preview"),
   quit: () => ipcRenderer.invoke("snap:quit"),
+  hotkeys: () => ipcRenderer.invoke("snap:hotkeys"),
+  saveHotkey: (id, hotkey, promptId) =>
+    ipcRenderer.invoke("snap:hotkeys:save", id, hotkey, promptId),
+  removeHotkey: (id) => ipcRenderer.invoke("snap:hotkeys:remove", id),
+  onHotkeyEvent: (callback) => {
+    const listener = (
+      _event: unknown,
+      state: { text: string; error: boolean },
+    ) => callback(state);
+    ipcRenderer.on("snap:hotkey", listener);
+    return () => ipcRenderer.removeListener("snap:hotkey", listener);
+  },
 };
 
 contextBridge.exposeInMainWorld("snap", bridge);
+export type { HotkeyBinding, PromptInfo };

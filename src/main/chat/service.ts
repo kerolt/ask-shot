@@ -1,5 +1,6 @@
 import { streamText } from "ai";
 import path from "node:path";
+import { readJson, writeJson } from "../pairing.ts";
 import type { ModelMessage } from "ai";
 import type {
   ChatMessage,
@@ -35,11 +36,17 @@ function mediaTypeOf(dataUrl: string): string {
   return match?.[1] || "image/jpeg";
 }
 
+interface ServiceSettings {
+  model?: string;
+}
+
 export class ChatService {
   ready = false;
   error = "";
   conversations: ChatStore;
   providers: ProviderStore;
+  directory: string;
+  private settings: ServiceSettings;
   private active = new Map<string, AbortController>();
   private prompts: Record<string, PromptSeed> = promptsConfig as Record<
     string,
@@ -50,10 +57,15 @@ export class ChatService {
     directory: string,
     options: { legacyDirectory?: string } = {},
   ) {
+    this.directory = directory;
     this.conversations = new ChatStore(path.join(directory, "chat"));
     this.providers = new ProviderStore(
       path.join(directory, "providers"),
       options,
+    );
+    this.settings = readJson<ServiceSettings>(
+      path.join(directory, "settings.json"),
+      {},
     );
   }
 
@@ -114,6 +126,33 @@ export class ChatService {
 
   stopStream(conversationId: string): void {
     this.active.get(conversationId)?.abort();
+  }
+
+  defaultModel(): string {
+    return this.settings.model || "";
+  }
+
+  setDefaultModel(modelId: string): void {
+    if (modelId && !resolveModel(this.providers, modelId))
+      throw new Error("模型不存在");
+    this.settings.model = modelId;
+    writeJson(path.join(this.directory, "settings.json"), this.settings);
+  }
+
+  // 快捷键截图发送：使用默认模型与绑定提示词，自动创建新对话。
+  async sendCapture(promptId: string, image: string): Promise<string> {
+    const modelId = this.defaultModel();
+    if (!modelId || !resolveModel(this.providers, modelId))
+      throw new Error("尚未选择可用模型，请先在手机上发起一次对话");
+    let failure = "";
+    await this.stream(
+      { model: modelId, content: "", images: [image], promptId },
+      (event) => {
+        if (event.t === "error") failure = event.error;
+      },
+    );
+    if (failure) throw new Error(failure);
+    return modelId;
   }
 
   // 流式对话。emit 由网关的 SSE 路由提供；返回后流已结束（完成、停止或失败）。

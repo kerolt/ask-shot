@@ -217,12 +217,35 @@ test("模型选择与历史对话切换、删除", async ({ page }, testInfo) =>
   await expect(page.locator("#snap-drawer")).not.toContainText("追问一轮");
 });
 
+test("快捷键新对话会提醒手机并可直接打开", async ({ page }) => {
+  await page.goto(fixture.pairingUrl);
+  await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
+  await page.locator("#chat-input").fill("先读这一条");
+  const before = await page.locator(".markdown").count();
+  await page.locator("#snap-send").click();
+  await waitForReply(page, before);
+  // 模拟电脑快捷键产生的新对话（另一台设备视角创建）。
+  const created = await page.request.post(fixture.url + "/api/conversations", {
+    headers: { "X-Snap-Client": "mobile" },
+    data: { title: "快捷键测试" },
+  });
+  expect(created.ok()).toBe(true);
+  await expect(page.getByText("电脑发来新对话：快捷键测试")).toBeVisible({
+    timeout: 10000,
+  });
+  await page.getByRole("button", { name: "查看" }).click();
+  await expect(page.getByText("拍下问题，开始提问")).toBeVisible();
+});
+
 test("提示词选择器把系统提示词带给模型", async ({ page }) => {
   await page.goto(fixture.pairingUrl);
   await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
   await page.getByLabel("选择提示词").click();
-  await page.getByRole("button", { name: /单选题提示词/ }).click();
-  await expect(page.getByText("单选题提示词")).toBeVisible();
+  // 内置提示词种子已包含参考项目的全部条目（含行测题、代码题）。
+  await expect(page.getByRole("button", { name: /行测题/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /代码题/ })).toBeVisible();
+  await page.getByRole("button", { name: /行测题/ }).click();
+  await expect(page.getByText("行测题", { exact: true })).toBeVisible();
 
   await page.locator("#chat-input").fill("看图选答案");
   const before = await page.locator(".markdown").count();
@@ -230,7 +253,12 @@ test("提示词选择器把系统提示词带给模型", async ({ page }) => {
   await waitForReply(page, before);
   const messages = lastRequest().messages || [];
   expect(messages[0]?.role).toBe("system");
-  expect(messages[0]?.content).toContain("单选题解析专家");
+  expect(messages[0]?.content).toContain("直接给出正确答案");
+  // 手机最近使用的模型会同步到电脑，作为快捷键截图的默认模型。
+  const settings = await page.request.get(fixture.url + "/api/settings");
+  expect(((await settings.json()) as { model: string }).model).toContain(
+    "qwen3.8-max",
+  );
 });
 
 test("暂停手机访问时显示横幅并禁止截屏，恢复后自动清除", async ({ page }) => {

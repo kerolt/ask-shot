@@ -45,6 +45,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 interface Toast {
   text: string;
+  action?: string;
   undo?: () => void;
 }
 
@@ -75,12 +76,27 @@ export function ChatApp() {
   const viewEpoch = useRef(0);
   // 流令牌：只有最新一次发送能更新 streaming 状态；切换视图会作废在途流。
   const streamToken = useRef(0);
+  const seenConversations = useRef<Set<string>>(new Set());
+  // 轮询闭包里读到的是最新会话 ID，避免过期闭包导致阅读中被打断。
+  const currentIdRef = useRef("");
 
   useEffect(() => {
     localStorage.setItem(DRAFT_KEY, text);
   }, [text]);
   useEffect(() => {
+    currentIdRef.current = currentId;
+  }, [currentId]);
+  useEffect(() => {
     if (modelId) localStorage.setItem(MODEL_KEY, modelId);
+  }, [modelId]);
+  // 手机最近使用的模型同时记到电脑，作为快捷键截图的默认模型。
+  useEffect(() => {
+    if (!modelId) return;
+    void fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Snap-Client": "mobile" },
+      body: JSON.stringify({ model: modelId }),
+    }).catch(() => undefined);
   }, [modelId]);
 
   const showToast = useCallback((next: Toast, ms = 3000) => {
@@ -113,6 +129,8 @@ export function ChatApp() {
         ]);
         setModels(modelData.models);
         setPrompts(promptData.prompts);
+        for (const item of conversationData)
+          seenConversations.current.add(item.id);
         setModelId((current) => {
           if (current && modelData.models.some((item) => item.id === current))
             return current;
@@ -122,6 +140,12 @@ export function ChatApp() {
             ""
           );
         });
+        try {
+          const settings = await api<{ model: string }>("/api/settings");
+          setModelId((current) => current || settings.model || "");
+        } catch {
+          /* 服务器尚未记录模型时忽略 */
+        }
         const last = localStorage.getItem(CONVERSATION_KEY);
         if (last && conversationData.some((item) => item.id === last))
           void open(last);
@@ -136,6 +160,29 @@ export function ChatApp() {
           setOffline(false);
         })
         .catch(() => setOffline(true));
+      void fetch("/api/conversations")
+        .then(async (response) => (await response.json()) as { conversations: ConversationSummary[] })
+        .then((data) => {
+          setConversations(data.conversations);
+          const fresh = data.conversations.find(
+            (item) => !seenConversations.current.has(item.id),
+          );
+          for (const item of data.conversations)
+            seenConversations.current.add(item.id);
+          if (!fresh || fresh.id === currentIdRef.current) return;
+          // 电脑快捷键发送的新对话：空闲时直接打开，阅读中提示跳转。
+          if (!currentIdRef.current && !streamingId.current) void open(fresh.id);
+          else
+            showToast(
+              {
+                text: "电脑发来新对话：" + fresh.title,
+                action: "查看",
+                undo: () => void open(fresh.id),
+              },
+              10000,
+            );
+        })
+        .catch(() => undefined);
     }, 5000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,6 +233,7 @@ export function ChatApp() {
     showToast(
       {
         text: "已删除附件 " + (index + 1),
+        action: "撤销",
         undo: () => addImages([removed], index),
       },
       10000,
@@ -196,7 +244,11 @@ export function ChatApp() {
     const removed = [...images];
     setImages([]);
     showToast(
-      { text: "已清空附件", undo: () => addImages(removed) },
+      {
+        text: "已清空附件",
+        action: "撤销",
+        undo: () => addImages(removed),
+      },
       10000,
     );
   }
@@ -289,6 +341,7 @@ export function ChatApp() {
           const event = JSON.parse(line.slice(6)) as ChatStreamEvent;
           if (event.t === "start" && viewEpoch.current === epoch) {
             streamingId.current = event.conversationId;
+            seenConversations.current.add(event.conversationId);
             setCurrentId(event.conversationId);
             localStorage.setItem(CONVERSATION_KEY, event.conversationId);
             userMessage = {
@@ -448,7 +501,8 @@ export function ChatApp() {
                   setToast(null);
                 }}
               >
-                <Undo2 className="size-3" aria-hidden="true" /> 撤销
+                <Undo2 className="size-3" aria-hidden="true" />{" "}
+                {toast.action || "撤销"}
               </button>
             )}
           </div>

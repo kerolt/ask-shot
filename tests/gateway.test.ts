@@ -22,6 +22,8 @@ function chatStub(): GatewayChat {
     },
     rename: () => {},
     history: () => [],
+    defaultModel: () => "",
+    setDefaultModel: () => {},
     stopStream: () => {},
     stream: async () => {
       throw new Error("测试不应发起对话");

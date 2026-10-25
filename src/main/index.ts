@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   nativeImage,
@@ -15,6 +16,7 @@ import { Gateway } from "./gateway.ts";
 import { createNative } from "./native.ts";
 import { addresses } from "./network.ts";
 import { ChatService } from "./chat/service.ts";
+import { HotkeyManager } from "./hotkeys.ts";
 
 // src/main 与 out/main 同为两层深度；node --test 直接执行源码与 electron-vite
 // 产物（out/main/index.js）都能用同一条相对路径回到仓库/应用根目录。
@@ -24,6 +26,7 @@ let window: BrowserWindow | undefined;
 let tray: Tray | null = null;
 let chat: ChatService | undefined;
 let gateway: Gateway | undefined;
+let hotkeys: HotkeyManager | undefined;
 let quitting = false;
 let shutDown = false;
 
@@ -215,6 +218,65 @@ async function start(): Promise<void> {
   } catch {
     tray = null; /* Without a tray, closing the window quits normally. */
   }
+  // 全局快捷键：按下即截屏并按绑定的提示词自动发送；结果以事件通知窗口。
+  const promptName = (promptId: string): string =>
+    chatInstance.promptList().find((prompt) => prompt.id === promptId)?.name ||
+    promptId;
+  const hotkeyManager = new HotkeyManager(app.getPath("userData"), (binding) => {
+    void (async () => {
+      try {
+        if (native.permission() !== "granted")
+          throw new Error("未获得屏幕录制权限，无法使用快捷键截图");
+        const shot = await native.capture();
+        await chatInstance.sendCapture(binding.promptId, shot.image);
+        window?.webContents.send("snap:hotkey", {
+          text:
+            "已按「" +
+            promptName(binding.promptId) +
+            "」发送截图新对话，手机上可查看。",
+          error: false,
+        });
+      } catch (error) {
+        window?.webContents.send("snap:hotkey", {
+          text: error instanceof Error ? error.message : "快捷键截图发送失败",
+          error: true,
+        });
+      }
+    })();
+  }, {
+    register: (accelerator, callback) =>
+      globalShortcut.register(accelerator, callback),
+    unregisterAll: () => globalShortcut.unregisterAll(),
+  });
+  hotkeys = hotkeyManager;
+  hotkeyManager.registerAll();
+
+  handle("snap:hotkeys", () => ({
+    bindings: hotkeyManager.bindings.map((binding) => ({
+      ...binding,
+      error: hotkeyManager.errors.get(binding.id) || "",
+    })),
+    prompts: chatInstance.promptList(),
+  }));
+  handle("snap:hotkeys:save", (id: unknown, hotkey: unknown, promptId: unknown) => ({
+    bindings: hotkeyManager.save(
+      typeof id === "string" && id ? id : undefined,
+      String(hotkey || ""),
+      String(promptId || ""),
+    ).map((binding) => ({
+      ...binding,
+      error: hotkeyManager.errors.get(binding.id) || "",
+    })),
+    prompts: chatInstance.promptList(),
+  }));
+  handle("snap:hotkeys:remove", (id: unknown) => ({
+    bindings: hotkeyManager.remove(String(id || "")).map((binding) => ({
+      ...binding,
+      error: hotkeyManager.errors.get(binding.id) || "",
+    })),
+    prompts: chatInstance.promptList(),
+  }));
+
   try {
     chatInstance.start();
   } catch (error) {
@@ -234,6 +296,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   Promise.allSettled([gateway?.close(), chat?.stop()]).then(() => {
     shutDown = true;
+    hotkeys?.unregisterAll();
     tray?.destroy();
     app.quit();
   });

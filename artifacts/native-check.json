@@ -1,11 +1,16 @@
 {
-  "at": "2026-10-25T10:15:33.399Z",
+  "at": "2026-10-25T10:38:34.426Z",
   "platform": "darwin",
   "ready": true,
   "permission": "denied",
   "capture": {
     "success": false,
     "error": "Error invoking remote method 'snap:test-capture': Error: 请在电脑 App 中开启屏幕录制权限，然后重启 App"
+  },
+  "hotkeys": {
+    "bindings": 2,
+    "prompts": 9,
+    "errors": []
   },
   "closeToTray": {
     "visible": false,

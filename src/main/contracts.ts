@@ -48,6 +48,8 @@ export interface GatewayChat {
   remove(id: string): void;
   rename(id: string, title: string): void;
   history(id: string): ChatMessage[];
+  defaultModel(): string;
+  setDefaultModel(modelId: string): void;
   stopStream(conversationId: string): void;
   stream(
     request: ChatRequest,

@@ -95,6 +95,19 @@ export interface PromptInfo {
   description: string;
 }
 
+export interface HotkeyBinding {
+  id: string;
+  hotkey: string;
+  promptId: string;
+  error?: string;
+}
+
+export interface HotkeyState {
+  bindings: HotkeyBinding[];
+  lastResult?: string;
+  lastError?: boolean;
+}
+
 export type ChatStreamEvent =
   | { t: "start"; conversationId: string; userMessageId: string }
   | { t: "delta"; text: string }
@@ -134,4 +147,17 @@ export interface SnapBridge {
   copyAddress(): Promise<void>;
   openPhonePreview(): Promise<void>;
   quit(): Promise<void>;
+  hotkeys(): Promise<{
+    bindings: HotkeyBinding[];
+    prompts: PromptInfo[];
+  }>;
+  saveHotkey(
+    id: string | undefined,
+    hotkey: string,
+    promptId: string,
+  ): Promise<{ bindings: HotkeyBinding[]; prompts: PromptInfo[] }>;
+  removeHotkey(
+    id: string,
+  ): Promise<{ bindings: HotkeyBinding[]; prompts: PromptInfo[] }>;
+  onHotkeyEvent(callback: (state: { text: string; error: boolean }) => void): () => void;
 }

@@ -74,6 +74,18 @@ async function main(): Promise<void> {
         };
       }
     });
+    const hotkeyState = await page.evaluate(async () => {
+      const state = await window.snap.hotkeys();
+      return {
+        bindings: state.bindings.length,
+        prompts: state.prompts.length,
+        errors: state.bindings
+          .filter((binding) => binding.error)
+          .map((binding) => binding.hotkey + ": " + binding.error),
+      };
+    });
+    expect(hotkeyState.bindings).toBeGreaterThanOrEqual(2);
+    expect(hotkeyState.prompts).toBeGreaterThanOrEqual(9);
     const closeToTray = await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
       window.close();
@@ -86,6 +98,7 @@ async function main(): Promise<void> {
       ready: state.ready,
       permission: state.permission,
       capture,
+      hotkeys: hotkeyState,
       closeToTray,
     };
     fs.writeFileSync(

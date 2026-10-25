@@ -261,6 +261,26 @@ export class Gateway {
       const models: ModelSummary[] = this.chat.models();
       response.json({ models });
     });
+    this.app.get("/api/settings", requireChat, (_request, response) => {
+      response.json({ model: this.chat.defaultModel() });
+    });
+    this.app.post(
+      "/api/settings",
+      requireChat,
+      express.json({ limit: "2kb" }),
+      (request: Request, response: Response) => {
+        try {
+          this.chat.setDefaultModel(String(request.body?.model || ""));
+          response.json({ success: true });
+        } catch (error) {
+          response
+            .status(400)
+            .json({
+              error: error instanceof Error ? error.message : "保存失败",
+            });
+        }
+      },
+    );
     this.app.get("/api/prompts", requireChat, (_request, response) => {
       const prompts: PromptInfo[] = this.chat.promptList();
       response.json({ prompts });

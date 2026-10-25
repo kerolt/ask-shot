@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectionState, SnapBridge } from "../../shared/contracts.ts";
 import { DevicesSection, type DeviceRow } from "./components/DevicesSection.tsx";
 import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
+import { HotkeySection } from "./components/HotkeySection.tsx";
 import { ManualSection } from "./components/ManualSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
 import { Button } from "../../ui/components/button.tsx";
@@ -123,6 +124,12 @@ export function App() {
     state?.ready && !state.paused && !state.error && state.networks.length,
   );
 
+  useEffect(() => {
+    return window.snap.onHotkeyEvent((event) =>
+      setNotice({ text: event.text, error: event.error, source: "system" }),
+    );
+  }, []);
+
   const devices: DeviceRow[] = (state?.devices ?? []).map((device) => ({
     id: device.id,
     name: device.name,
@@ -211,6 +218,13 @@ export function App() {
             </div>
           </div>
 
+          <div className="mt-5 flex flex-col gap-5">
+            <HotkeySection
+              onNotice={(text, error) =>
+                setNotice({ text, error: error ?? false, source: "action" })
+              }
+            />
+          </div>
           <div className="mt-5">
             <ManualSection
               state={state}
