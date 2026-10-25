@@ -14,6 +14,9 @@ declare global {
   }
 }
 
+// 窗口为无标题栏样式：顶部拖拽条高度按平台对齐系统控件。
+const isDarwin = navigator.userAgent.includes("Macintosh");
+
 interface Notice {
   text: string;
   error: boolean;
@@ -137,152 +140,163 @@ export function App() {
   }));
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <HostPanel
-        state={state}
-        status={statusOf(state)}
-        testing={testing}
-        onPermission={() => void run(() => window.snap.permission())}
-        onCopyPath={() =>
-          void run(
-            () => window.snap.copyText(state?.appPath || ""),
-            "已复制 App 路径",
-          )
+    <div className="flex h-screen flex-col overflow-hidden">
+      {/* 无标题栏窗口的拖拽条：高度对应 macOS 红绿灯 / Windows overlay 控件。 */}
+      <div
+        aria-hidden="true"
+        id="drag-strip"
+        className={
+          "w-full shrink-0 [-webkit-app-region:drag] " +
+          (isDarwin ? "h-7" : "h-9")
         }
-        onTest={() => {
-          if (testing) return;
-          setTesting(true);
-          void window.snap
-            .testCapture()
-            .then((result) =>
-              setNotice({
-                text:
-                  "截屏成功 · " +
-                  result.width +
-                  " × " +
-                  result.height +
-                  "，可以在手机上开始使用。",
-                error: false,
-                source: "action",
-              }),
-            )
-            .catch((error: unknown) =>
-              setNotice({
-                text: errorMessage(error),
-                error: true,
-                source: "action",
-              }),
-            )
-            .finally(() => setTesting(false));
-        }}
       />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <HostPanel
+          state={state}
+          status={statusOf(state)}
+          testing={testing}
+          onPermission={() => void run(() => window.snap.permission())}
+          onCopyPath={() =>
+            void run(
+              () => window.snap.copyText(state?.appPath || ""),
+              "已复制 App 路径",
+            )
+          }
+          onTest={() => {
+            if (testing) return;
+            setTesting(true);
+            void window.snap
+              .testCapture()
+              .then((result) =>
+                setNotice({
+                  text:
+                    "截屏成功 · " +
+                    result.width +
+                    " × " +
+                    result.height +
+                    "，可以在手机上开始使用。",
+                  error: false,
+                  source: "action",
+                }),
+              )
+              .catch((error: unknown) =>
+                setNotice({
+                  text: errorMessage(error),
+                  error: true,
+                  source: "action",
+                }),
+              )
+              .finally(() => setTesting(false));
+          }}
+        />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 overflow-y-auto px-6 py-6">
-          <header className="mb-5">
-            <h1 className="text-xl font-semibold tracking-tight">连接手机</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              手机负责提问，电脑提供屏幕。
-            </p>
-          </header>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="flex-1 overflow-y-auto px-6 py-6">
+            <header className="mb-5">
+              <h1 className="text-xl font-semibold tracking-tight">连接手机</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                手机负责提问，电脑提供屏幕。
+              </p>
+            </header>
 
-          <div className="grid gap-5 xl:grid-cols-[auto_1fr]">
-            <QrSection
-              qr={state?.qr ?? ""}
-              online={online}
-              coverText={coverTextOf(state)}
-              expiresAt={state?.expiresAt ?? Date.now()}
-              onRefresh={() =>
-                void run(
-                  () => window.snap.refreshCode(),
-                  "连接码已更新，已配对设备不受影响。",
-                )
-              }
-            />
-            <div className="flex flex-col gap-5">
-              <DevicesSection
-                devices={devices}
-                paused={Boolean(state?.paused)}
-                onRevoke={(id) =>
+            <div className="grid gap-5 xl:grid-cols-[auto_1fr]">
+              <QrSection
+                qr={state?.qr ?? ""}
+                online={online}
+                coverText={coverTextOf(state)}
+                expiresAt={state?.expiresAt ?? Date.now()}
+                onRefresh={() =>
                   void run(
-                    () => window.snap.revoke(id),
-                    "已取消配对。这台设备需重新扫码连接。",
+                    () => window.snap.refreshCode(),
+                    "连接码已更新，已配对设备不受影响。",
                   )
                 }
               />
-              <p
-                id="notice"
-                role="status"
-                aria-live="polite"
-                className={
-                  "min-h-5 text-sm " +
-                  (notice.error ? "text-destructive" : "text-muted-foreground")
-                }
-              >
-                {notice.text}
-              </p>
+              <div className="flex flex-col gap-5">
+                <DevicesSection
+                  devices={devices}
+                  paused={Boolean(state?.paused)}
+                  onRevoke={(id) =>
+                    void run(
+                      () => window.snap.revoke(id),
+                      "已取消配对。这台设备需重新扫码连接。",
+                    )
+                  }
+                />
+                <p
+                  id="notice"
+                  role="status"
+                  aria-live="polite"
+                  className={
+                    "min-h-5 text-sm " +
+                    (notice.error ? "text-destructive" : "text-muted-foreground")
+                  }
+                >
+                  {notice.text}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="mt-5 flex flex-col gap-5">
-            <HotkeySection
-              onNotice={(text, error) =>
-                setNotice({ text, error: error ?? false, source: "action" })
-              }
-            />
-          </div>
-          <div className="mt-5">
-            <ManualSection
-              state={state}
-              onCopy={() =>
-                void run(
-                  () => window.snap.copyAddress(),
-                  "连接地址已复制。手机浏览器打开后，输入连接码即可。",
-                )
-              }
-              onSelectNetwork={(address) =>
-                void run(() => window.snap.selectNetwork(address))
-              }
-            />
-          </div>
-        </main>
+            <div className="mt-5 flex flex-col gap-5">
+              <HotkeySection
+                onNotice={(text, error) =>
+                  setNotice({ text, error: error ?? false, source: "action" })
+                }
+              />
+            </div>
+            <div className="mt-5">
+              <ManualSection
+                state={state}
+                onCopy={() =>
+                  void run(
+                    () => window.snap.copyAddress(),
+                    "连接地址已复制。手机浏览器打开后，输入连接码即可。",
+                  )
+                }
+                onSelectNetwork={(address) =>
+                  void run(() => window.snap.selectNetwork(address))
+                }
+              />
+            </div>
+          </main>
 
-        <footer className="flex items-center justify-between border-t border-border bg-card px-6 py-3">
-          <Button
-            id="preview"
-            variant="ghost"
-            size="sm"
-            disabled={!online}
-            onClick={() => void run(() => window.snap.openPhonePreview())}
-          >
-            <Eye aria-hidden="true" />
-            预览手机端
-          </Button>
-          <div className="flex items-center gap-1">
+          <footer className="flex items-center justify-between border-t border-border bg-card px-6 py-3">
             <Button
-              id="pause"
+              id="preview"
               variant="ghost"
               size="sm"
-              onClick={() => void run(() => window.snap.pause(!state?.paused))}
+              disabled={!online}
+              onClick={() => void run(() => window.snap.openPhonePreview())}
             >
-              {state?.paused ? (
-                <PlayCircle aria-hidden="true" />
-              ) : (
-                <PauseCircle aria-hidden="true" />
-              )}
-              {state?.paused ? "恢复手机访问" : "暂停手机访问"}
+              <Eye aria-hidden="true" />
+              预览手机端
             </Button>
-            <Button
-              id="quit"
-              variant="ghost"
-              size="sm"
-              onClick={() => void window.snap.quit()}
-            >
-              <LogOut aria-hidden="true" />
-              退出
-            </Button>
-          </div>
-        </footer>
+            <div className="flex items-center gap-1">
+              <Button
+                id="pause"
+                variant="ghost"
+                size="sm"
+                onClick={() => void run(() => window.snap.pause(!state?.paused))}
+              >
+                {state?.paused ? (
+                  <PlayCircle aria-hidden="true" />
+                ) : (
+                  <PauseCircle aria-hidden="true" />
+                )}
+                {state?.paused ? "恢复手机访问" : "暂停手机访问"}
+              </Button>
+              <Button
+                id="quit"
+                variant="ghost"
+                size="sm"
+                onClick={() => void window.snap.quit()}
+              >
+                <LogOut aria-hidden="true" />
+                退出
+              </Button>
+            </div>
+          </footer>
+        </div>
       </div>
     </div>
   );

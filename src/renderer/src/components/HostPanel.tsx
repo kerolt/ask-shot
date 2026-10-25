@@ -30,7 +30,7 @@ export function HostPanel({
   const devMode = state ? !state.packaged : false;
   return (
     <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
-      <div className="flex items-center gap-2.5 px-6 py-5">
+      <div className="flex items-center gap-2.5 px-6 pb-5 pt-3">
         <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <ScanLine className="size-4.5" aria-hidden="true" />
         </span>

@@ -148,6 +148,16 @@ async function start(): Promise<void> {
     backgroundColor: "#ffffff",
     show: false,
     autoHideMenuBar: true,
+    // 无标题栏：macOS 保留红绿灯按钮（内容顶部留出拖拽条），
+    // Windows 用原生 titleBarOverlay 保留最小化 / 关闭按钮。
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+    ...(process.platform !== "darwin" && {
+      titleBarOverlay: {
+        color: "#ffffff",
+        symbolColor: "#5f6b58",
+        height: 36,
+      },
+    }),
     webPreferences: {
       preload: path.join(ROOT, "out/preload/index.cjs"),
       contextIsolation: true,
