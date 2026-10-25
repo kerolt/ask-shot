@@ -1,5 +1,5 @@
 import type { ConnectionState } from "../../../shared/contracts.ts";
-import { Button } from "./ui/button.tsx";
+import { Button } from "../../../ui/components/button.tsx";
 
 interface ManualSectionProps {
   state: ConnectionState | null;

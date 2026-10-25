@@ -122,7 +122,7 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
   });
   assert.equal(pausedPage.status, 423);
   assert.match(pausedPage.headers.get("content-type")!, /text\/html/);
-  assert.match(await pausedPage.text(), /connection-state/);
+  assert.match(await pausedPage.text(), /unavailable\.js/);
   assert.equal(
     (
       await fetch(url + "/snap/api/capture", {
@@ -139,7 +139,7 @@ test("局域网网关阻止未配对、跨站和撤销设备访问系统能力",
     headers: { ...headers, Accept: "text/html" },
   });
   assert.equal(startingPage.status, 503);
-  assert.match(await startingPage.text(), /connection-state/);
+  assert.match(await startingPage.text(), /unavailable\.js/);
   const startingApi = await fetch(url + "/api/models", {
     headers: { ...headers, Accept: "text/html" },
   });

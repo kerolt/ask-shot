@@ -1,6 +1,6 @@
 import { MonitorSmartphone, ScanLine } from "lucide-react";
-import { Badge, type BadgeVariant } from "./ui/badge.tsx";
-import { Button } from "./ui/button.tsx";
+import { Badge, type BadgeVariant } from "../../../ui/components/badge.tsx";
+import { Button } from "../../../ui/components/button.tsx";
 import type { ConnectionState } from "../../../shared/contracts.ts";
 
 export interface HostStatus {

@@ -1,6 +1,6 @@
 import { Smartphone } from "lucide-react";
-import { Button } from "./ui/button.tsx";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card.tsx";
+import { Button } from "../../../ui/components/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "../../../ui/components/card.tsx";
 
 export interface DeviceRow {
   id: string;

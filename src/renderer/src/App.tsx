@@ -5,7 +5,7 @@ import { DevicesSection, type DeviceRow } from "./components/DevicesSection.tsx"
 import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
 import { ManualSection } from "./components/ManualSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
-import { Button } from "./components/ui/button.tsx";
+import { Button } from "../../ui/components/button.tsx";
 
 declare global {
   interface Window {
