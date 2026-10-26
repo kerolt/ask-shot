@@ -36,6 +36,9 @@
 - 同时修复：`npm test` 原来写成 `node --test tests/`，Node 22 会把目录当模块解析并报 `MODULE_NOT_FOUND`；改为 `node --test "tests/**/*.test.ts"`，Node 22.23.4 与 Node 26 都通过 25 项。
 - 修复后在 Node 22.23.4 的干净副本上重跑：`npm ci`（585 个包）、`npm run check`、`npm test` 全部通过；重打 `v2.0.0` 后 macOS job 通过（dmg + zip 上传成功）。
 - 第二次运行暴露 Windows 打包失败：`Icon must be at least 256x256 pixels, provided: 128x128`——`resources/app.ico` 只有 128×128，`@electron/packager` 能接受，electron-builder 不能。改为 `win.icon: resources/app-icon.png`（1024×1024，和 macOS 同一张），删除旧的 `resources/app.ico`；用 electron-builder 自带的 icon 工具实测转换出 16/24/32/48/64/128/256 共 7 档 ICO。
+- 第三次运行（run 40277619248）通过：macos 打包 dmg + zip、windows 打包 NSIS 安装包 + zip（5m45s）、release job 发布（34s）。Release `v2.0.0` 已上线，附件为 `AskShot-2.0.0-mac-arm64.dmg`（137.9 MB）、`AskShot-2.0.0-mac-arm64.zip`（133.5 MB）、`AskShot-2.0.0-win-x64-setup.exe`（125.6 MB）、`AskShot-2.0.0-win-x64.zip`（162.0 MB）；Release 正文包含首开方式提示与自动生成变更说明。
+- 未做的检查：Windows 安装器与 zip 未在真实 Windows 机器上双击验证（CI 只证明构建与打包成功）；本次未下载 Release 附件做二次解包校验（GitHub 下载带宽过低）。
+- 运行器提示（不影响结果）：`actions/checkout@v4`、`actions/setup-node@v4`、`actions/upload-artifact@v4` 等仍以 Node 20 运行，被强制升级到 Node 24；后续可升级到 v5 后再验证一次发版。
 
 ## 2026-10-26 打包链切换到 electron-builder
 
