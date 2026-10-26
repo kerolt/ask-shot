@@ -4,6 +4,7 @@ import type { ConnectionState, SnapBridge } from "../../shared/contracts.ts";
 import { DevicesSection, type DeviceRow } from "./components/DevicesSection.tsx";
 import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
 import { HotkeySection } from "./components/HotkeySection.tsx";
+import { PromptSection } from "./components/PromptSection.tsx";
 import { ManualSection } from "./components/ManualSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
 import { Button } from "../../ui/components/button.tsx";
@@ -58,6 +59,8 @@ export function App() {
     source: "action",
   });
   const [testing, setTesting] = useState(false);
+  // 提示词增删改后递增：让快捷键区块重新拉取可绑定列表。
+  const [promptVersion, setPromptVersion] = useState(0);
   const busy = useRef(false);
 
   const applyState = useCallback((next: ConnectionState) => {
@@ -225,7 +228,15 @@ export function App() {
           </div>
 
           <div className="mt-5 flex flex-col gap-5">
+            <PromptSection
+              version={promptVersion}
+              onChanged={() => setPromptVersion((value) => value + 1)}
+              onNotice={(text, error) =>
+                setNotice({ text, error: error ?? false, source: "action" })
+              }
+            />
             <HotkeySection
+              promptVersion={promptVersion}
               onNotice={(text, error) =>
                 setNotice({ text, error: error ?? false, source: "action" })
               }

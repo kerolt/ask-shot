@@ -17,6 +17,9 @@ const bridge: SnapBridge = {
   saveHotkey: (id, hotkey, promptId) =>
     ipcRenderer.invoke("snap:hotkeys:save", id, hotkey, promptId),
   removeHotkey: (id) => ipcRenderer.invoke("snap:hotkeys:remove", id),
+  prompts: () => ipcRenderer.invoke("snap:prompts"),
+  savePrompt: (id, data) => ipcRenderer.invoke("snap:prompts:save", id, data),
+  deletePrompt: (id) => ipcRenderer.invoke("snap:prompts:remove", id),
   onHotkeyEvent: (callback) => {
     const listener = (
       _event: unknown,

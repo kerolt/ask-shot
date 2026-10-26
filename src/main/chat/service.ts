@@ -7,11 +7,13 @@ import type {
   ChatStreamEvent,
   ConversationSummary,
   ModelSummary,
+  PromptDetail,
   PromptInfo,
   ProvidersInfo,
 } from "../../shared/contracts.ts";
 import promptsConfig from "../../../config/prompts.json" with { type: "json" };
 import { scope } from "../product-scope.ts";
+import { PromptStore, isCustomPromptId, type PromptChanges } from "./prompt-store.ts";
 import { ProviderStore } from "./provider-store.ts";
 import { modelSummaries, resolveModel } from "./providers.ts";
 import { ChatStore } from "./store.ts";
@@ -50,10 +52,8 @@ export class ChatService {
   private active = new Map<string, AbortController>();
   // 手机端上报的“当前打开的对话”：快捷键截图追加到这里，避免每次新建。
   private phoneConversation?: string;
-  private prompts: Record<string, PromptSeed> = promptsConfig as Record<
-    string,
-    PromptSeed
-  >;
+  private prompts: Record<string, PromptSeed> = {};
+  private promptStore: PromptStore;
 
   constructor(
     directory: string,
@@ -69,6 +69,8 @@ export class ChatService {
       path.join(directory, "settings.json"),
       {},
     );
+    this.promptStore = new PromptStore(path.join(directory, "prompts"));
+    this.rebuildPrompts();
     // 目录调整后已保存的默认模型可能不再存在，清空并回退到首个可用模型。
     if (
       this.settings.model &&
@@ -91,11 +93,48 @@ export class ChatService {
   }
 
   promptList(): PromptInfo[] {
+    return this.promptsDetail().map(({ id, name, description, custom }) => ({
+      id,
+      name,
+      description,
+      custom,
+    }));
+  }
+
+  promptsDetail(): PromptDetail[] {
     return Object.entries(this.prompts).map(([id, prompt]) => ({
       id,
       name: String(prompt.name || id),
       description: String(prompt.description || ""),
+      content: String(prompt.content || ""),
+      custom: isCustomPromptId(id),
     }));
+  }
+
+  savePrompt(id: string | undefined, changes: PromptChanges): PromptDetail[] {
+    this.promptStore.save(id, changes);
+    this.rebuildPrompts();
+    return this.promptsDetail();
+  }
+
+  deletePrompt(id: string): PromptDetail[] {
+    this.promptStore.remove(id);
+    this.rebuildPrompts();
+    return this.promptsDetail();
+  }
+
+  // 内置种子在前、自定义在后合并；自定义内容直接参与流式请求。
+  private rebuildPrompts(): void {
+    const merged: Record<string, PromptSeed> = {
+      ...(promptsConfig as Record<string, PromptSeed>),
+    };
+    for (const prompt of this.promptStore.list())
+      merged[prompt.id] = {
+        name: prompt.name,
+        description: prompt.description,
+        content: prompt.content,
+      };
+    this.prompts = merged;
   }
 
   providersInfo(): ProvidersInfo {

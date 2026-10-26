@@ -29,6 +29,12 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-26 自定义提示词与实体按键录制
+
+- 提示词分两层：`config/prompts.json` 内置只读种子 + userData `prompts.json` 自定义提示词（新增/编辑/删除，名称 60、说明 200、内容 8000 字符上限，`custom-xxxxxxxx` 前缀）。自定义提示词进入手机选择器、快捷键绑定与流式系统提示词；删除被快捷键引用的提示词会明确报错。
+- 快捷键绑定支持录制物理按键：桌面点录制框后直接按键，`src/shared/accelerator.ts` 转换为 Electron accelerator（必须带修饰键，Esc 取消），与手动输入等价；快捷键管理器改为由调用方注入可用提示词集合，自定义提示词可直接绑定。
+- 验证：单元测试 20 项（新增 accelerator 转换/规范化 3 项、prompt-store 增删改校验 2 项、自定义提示词经 sendCapture 作为系统消息）；Chromium 与 WebKit 共 28 项浏览器流程（新增：自定义提示词在手机端可选并作为系统提示词发送）；桌面冒烟在真实 Electron 中模拟按下 Ctrl+Alt+J，录制框得到 `Control+Alt+J`，并留存 `artifacts/desktop-prompts.png`、`artifacts/desktop-hotkey-recorder.png`。
+
 ## 2026-10-25 快捷键截图追加到手机当前对话
 
 - 手机端把「当前打开的对话」通过 `POST /api/current-conversation` 上报（打开 / 新建 / 删除 / 发送后自动触发）；ChatService 记录该对话，快捷键 `sendCapture` 优先把截图问答追加进去，手机未打开任何对话时才新建。

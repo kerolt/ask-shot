@@ -64,6 +64,25 @@ async function main(): Promise<void> {
       path: path.join(root, "artifacts/desktop.png"),
       scale: "css",
     });
+    // 提示词管理与快捷键录制界面截图（收起状态下不占版面）。
+    await page.locator("summary").filter({ hasText: "提示词" }).click();
+    await page.locator("#add-prompt").click();
+    await expect(page.locator("#prompt-dialog")).toBeVisible();
+    await page.screenshot({
+      path: path.join(root, "artifacts/desktop-prompts.png"),
+      scale: "css",
+    });
+    await page.getByRole("button", { name: "取消" }).click();
+    await page.locator("summary").filter({ hasText: "快捷键截图" }).click();
+    await page.locator("summary").filter({ hasText: "手动输入" }).click();
+    await page.locator("#hotkey-recorder").click();
+    await page.keyboard.press("Control+Alt+J");
+    await expect(page.locator("#hotkey-input")).toHaveValue("Control+Alt+J");
+    await page.screenshot({
+      path: path.join(root, "artifacts/desktop-hotkey-recorder.png"),
+      scale: "css",
+    });
+    await page.locator("#hotkey-input").fill("");
     const capture = await page.evaluate(async () => {
       try {
         return { success: true, ...(await window.snap.testCapture()) };

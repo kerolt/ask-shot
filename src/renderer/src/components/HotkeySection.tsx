@@ -1,13 +1,17 @@
 import { Keyboard, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { formatAccelerator } from "../../../shared/accelerator.ts";
 import type { HotkeyBinding, PromptInfo } from "../../../shared/contracts.ts";
 import { Button } from "../../../ui/components/button.tsx";
+import { KeyRecorder } from "./KeyRecorder.tsx";
 
 interface HotkeySectionProps {
   onNotice: (text: string, error?: boolean) => void;
+  /** 提示词增删改后递增，用于重新拉取可绑定的提示词。 */
+  promptVersion?: number;
 }
 
-export function HotkeySection({ onNotice }: HotkeySectionProps) {
+export function HotkeySection({ onNotice, promptVersion }: HotkeySectionProps) {
   const [bindings, setBindings] = useState<HotkeyBinding[]>([]);
   const [prompts, setPrompts] = useState<PromptInfo[]>([]);
   const [hotkey, setHotkey] = useState("");
@@ -24,7 +28,7 @@ export function HotkeySection({ onNotice }: HotkeySectionProps) {
       })
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [promptVersion]);
 
   async function apply(
     action: () => Promise<{ bindings: HotkeyBinding[] }>,
@@ -66,7 +70,7 @@ export function HotkeySection({ onNotice }: HotkeySectionProps) {
                 className="flex items-center gap-2.5 rounded-md border border-border px-3 py-2"
               >
                 <kbd className="rounded bg-muted px-2 py-0.5 font-mono text-xs">
-                  {binding.hotkey}
+                  {formatAccelerator(binding.hotkey)}
                 </kbd>
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {prompts.find((prompt) => prompt.id === binding.promptId)
@@ -98,17 +102,26 @@ export function HotkeySection({ onNotice }: HotkeySectionProps) {
           </div>
           <div className="mt-3 flex items-end gap-2">
             <div className="flex-1">
-              <label htmlFor="hotkey-input" className="text-xs text-muted-foreground">
-                快捷键
-              </label>
-              <input
-                id="hotkey-input"
+              <span className="text-xs text-muted-foreground">快捷键</span>
+              <KeyRecorder
                 value={hotkey}
-                placeholder="Ctrl+Alt+S"
-                spellCheck={false}
-                onChange={(event) => setHotkey(event.target.value)}
-                className="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 font-mono text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                disabled={saving}
+                onChange={setHotkey}
               />
+              <details className="mt-1">
+                <summary className="cursor-pointer select-none text-xs text-muted-foreground">
+                  手动输入
+                </summary>
+                <input
+                  id="hotkey-input"
+                  aria-label="手动输入快捷键"
+                  value={hotkey}
+                  placeholder="如 Ctrl+Alt+S"
+                  spellCheck={false}
+                  onChange={(event) => setHotkey(event.target.value)}
+                  className="mt-1 h-8 w-full rounded-md border border-input bg-card px-3 font-mono text-xs shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                />
+              </details>
             </div>
             <div className="flex-1">
               <label htmlFor="hotkey-prompt" className="text-xs text-muted-foreground">

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import promptsConfig from "../../config/prompts.json" with { type: "json" };
+import { normalizeKeyName } from "../shared/accelerator.ts";
 import { readJson, writeJson } from "./pairing.ts";
 
 export interface HotkeyBindingConfig {
@@ -51,7 +52,7 @@ export function validateAccelerator(value: string): string {
     throw new Error("快捷键末尾应当是字母、数字或功能键（如 X、3、F5）");
   return parts
     .map((part, index) =>
-      index === parts.length - 1 ? part.toUpperCase() : normalizeModifier(part),
+      index === parts.length - 1 ? normalizeKeyName(part) : normalizeModifier(part),
     )
     .join("+");
 }
@@ -77,12 +78,16 @@ export class HotkeyManager {
   errors = new Map<string, string>();
   private trigger: (binding: HotkeyBindingConfig) => void;
   private registrar: ShortcutRegistrar | undefined;
+  // 提示词集合由调用方注入：内置种子与自定义提示词都能被绑定。
+  private existingPrompts: (() => Set<string>) | undefined;
 
   constructor(
     directory: string,
     trigger: (binding: HotkeyBindingConfig) => void,
     registrar?: ShortcutRegistrar,
+    existingPrompts?: () => Set<string>,
   ) {
+    this.existingPrompts = existingPrompts;
     this.file = path.join(directory, "hotkeys.json");
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     const stored = readJson<Partial<HotkeyFile>>(this.file, {});
@@ -138,7 +143,10 @@ export class HotkeyManager {
 
   save(id: string | undefined, hotkey: string, promptId: string): HotkeyBindingConfig[] {
     const accelerator = validateAccelerator(hotkey);
-    if (!validPromptIds().has(promptId)) throw new Error("提示词不存在");
+    const promptIds = this.existingPrompts
+      ? this.existingPrompts()
+      : validPromptIds();
+    if (!promptIds.has(promptId)) throw new Error("提示词不存在");
     if (
       this.bindings.some(
         (binding) =>

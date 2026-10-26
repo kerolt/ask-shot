@@ -39,3 +39,27 @@ test("快捷键截图追加到手机当前打开的对话，未上报时新建",
   // 上报不存在的对话会被拒绝。
   assert.throws(() => fixture.chat.setCurrentConversation("missing"), /对话不存在/);
 });
+
+test("自定义提示词内容作为系统提示词随快捷键截图发送", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "snap-prompt-svc-"));
+  let fixture: Awaited<ReturnType<typeof createFixture>> | undefined;
+  t.after(async () => {
+    await fixture?.stop();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  fixture = await createFixture(directory);
+  const model = fixture.chat.models().find((item) => item.configured)!;
+  fixture.chat.setDefaultModel(model.id);
+  const prompts = fixture.chat.savePrompt(undefined, {
+    name: "自定义提示",
+    description: "测试用",
+    content: "请只输出最终答案，不要解释。",
+  });
+  const custom = prompts.at(-1)!;
+  assert.equal(custom.custom, true);
+
+  await fixture.chat.sendCapture(custom.id, IMAGE);
+  const request = fixture.requests.at(-1)!;
+  assert.equal(request.messages?.[0]?.role, "system");
+  assert.match(String(request.messages?.[0]?.content), /只输出最终答案/);
+});

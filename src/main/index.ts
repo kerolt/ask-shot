@@ -306,10 +306,34 @@ async function start(): Promise<void> {
     register: (accelerator, callback) =>
       globalShortcut.register(accelerator, callback),
     unregisterAll: () => globalShortcut.unregisterAll(),
-  });
+  }, () => new Set(chatInstance.promptList().map((prompt) => prompt.id)));
   hotkeys = hotkeyManager;
   hotkeyManager.registerAll();
 
+  const promptState = () => chatInstance.promptsDetail();
+  handle("snap:prompts", () => promptState());
+  handle(
+    "snap:prompts:save",
+    (id: unknown, data: unknown) => {
+      const changes = (data || {}) as {
+        name?: unknown;
+        description?: unknown;
+        content?: unknown;
+      };
+      return chatInstance.savePrompt(
+        typeof id === "string" && id ? id : undefined,
+        changes,
+      );
+    },
+  );
+  handle("snap:prompts:remove", (id: unknown) => {
+    const promptId = String(id || "");
+    if (
+      hotkeyManager.bindings.some((binding) => binding.promptId === promptId)
+    )
+      throw new Error("有快捷键正在使用该提示词，请先修改或删除对应快捷键");
+    return chatInstance.deletePrompt(promptId);
+  });
   handle("snap:hotkeys", () => ({
     bindings: hotkeyManager.bindings.map((binding) => ({
       ...binding,

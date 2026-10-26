@@ -93,6 +93,11 @@ export interface PromptInfo {
   id: string;
   name: string;
   description: string;
+  custom: boolean;
+}
+
+export interface PromptDetail extends PromptInfo {
+  content: string;
 }
 
 export interface HotkeyBinding {
@@ -162,5 +167,11 @@ export interface SnapBridge {
   removeHotkey(
     id: string,
   ): Promise<{ bindings: HotkeyBinding[]; prompts: PromptInfo[] }>;
+  prompts(): Promise<PromptDetail[]>;
+  savePrompt(
+    id: string | undefined,
+    data: { name: string; description: string; content: string },
+  ): Promise<PromptDetail[]>;
+  deletePrompt(id: string): Promise<PromptDetail[]>;
   onHotkeyEvent(callback: (state: { text: string; error: boolean }) => void): () => void;
 }

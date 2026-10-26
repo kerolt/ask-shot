@@ -21,7 +21,7 @@ Snap-Solver is an Electron desktop companion and a LAN phone web experience with
 
 Use small ESM TypeScript modules with explicit `.ts`/`.tsx` import specifiers in sources under `src/`, `scripts/` and `tests/`; Node executes them directly for unit tests. Main, preload and both browser surfaces are built by electron-vite/Vite into gitignored `out/`; the phone pages are served by the gateway from `out/phone` under `/snap/assets`. Never add `.cjs`, `.mjs`, `.cts` or `.mts` source files. The screenshot button appends an image to the current draft, never automatically submits and never replaces previous attachments; region selection is optional. Keep primary screens visual and concise; reveal configuration details only when requested. Chat streaming, history and model connections belong in `src/main/chat/` — do not reintroduce a second chat engine or a Python runtime.
 
-Keep the model catalog `config/providers.json` curated and dated; protocol adapters must stay OpenAI-compatible (chat or responses). `config/prompts.json` is the prompt seed surfaced in the phone prompt picker and hotkey bindings.
+Keep the model catalog `config/providers.json` curated and dated; protocol adapters must stay OpenAI-compatible (chat or responses). `config/prompts.json` is the read-only prompt seed surfaced in the phone prompt picker and hotkey bindings; user-defined prompts live in userData `prompts.json` (`src/main/chat/prompt-store.ts`) and are edited from the desktop window.
 
 ## Verification
 

@@ -369,3 +369,23 @@ test("快捷键截图追加到手机当前打开的对话", async ({ page }) => 
   // 追加而不是新建：不应弹出“电脑发来新对话”提示。
   await expect(page.getByText(/电脑发来新对话/)).toHaveCount(0);
 });
+
+test("电脑端自定义的提示词在手机端可选并作为系统提示词发送", async ({ page }) => {
+  const prompts = fixture.chat.savePrompt(undefined, {
+    name: "自定义测试提示",
+    description: "手机端可见",
+    content: "只输出最终答案，不要解释过程。",
+  });
+  expect(prompts.at(-1)?.custom).toBe(true);
+  await page.goto(fixture.pairingUrl);
+  await expect(page.locator("#chat-input")).toBeVisible({ timeout: 15000 });
+  await page.getByLabel("选择提示词").click();
+  await page.getByRole("button", { name: /自定义测试提示/ }).click();
+  await page.locator("#chat-input").fill("自定义提示词问题");
+  const before = await page.locator(".markdown").count();
+  await page.locator("#snap-send").click();
+  await waitForReply(page, before);
+  const messages = lastRequest().messages || [];
+  expect(messages[0]?.role).toBe("system");
+  expect(String(messages[0]?.content)).toContain("只输出最终答案");
+});
