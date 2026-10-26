@@ -34,7 +34,8 @@
 - 首次 tag `v2.0.0` 的 Release 在 `npm ci` 失败：macOS 与 Windows 两个 job 同一阶段退出，报 `Exit handler never called!`。用与 CI 相同的 Node 22.23.4（npm 10.9.9）在干净副本上复现，npm debug 日志显示 106 条 `resolved` 指向内网镜像 `bnpm.byted.org`（上游 lockfile 遗留），公网 runner 解析失败（`ENOTFOUND`），npm 10 把这个网络错误表现成了 `Exit handler never called!`。
 - 修复：把 `package-lock.json` 中 106 条内网地址改成 `registry.npmjs.org`；CI 的 `npm ci` 加 `--replace-registry-host=always` 兜底（用改动前的旧 lockfile 实测也能装成功）。
 - 同时修复：`npm test` 原来写成 `node --test tests/`，Node 22 会把目录当模块解析并报 `MODULE_NOT_FOUND`；改为 `node --test "tests/**/*.test.ts"`，Node 22.23.4 与 Node 26 都通过 25 项。
-- 修复后在 Node 22.23.4 的干净副本上重跑：`npm ci`（585 个包）、`npm run check`、`npm test` 全部通过，随后重新打 `v2.0.0` 标签触发发布。
+- 修复后在 Node 22.23.4 的干净副本上重跑：`npm ci`（585 个包）、`npm run check`、`npm test` 全部通过；重打 `v2.0.0` 后 macOS job 通过（dmg + zip 上传成功）。
+- 第二次运行暴露 Windows 打包失败：`Icon must be at least 256x256 pixels, provided: 128x128`——`resources/app.ico` 只有 128×128，`@electron/packager` 能接受，electron-builder 不能。改为 `win.icon: resources/app-icon.png`（1024×1024，和 macOS 同一张），删除旧的 `resources/app.ico`；用 electron-builder 自带的 icon 工具实测转换出 16/24/32/48/64/128/256 共 7 档 ICO。
 
 ## 2026-10-26 打包链切换到 electron-builder
 

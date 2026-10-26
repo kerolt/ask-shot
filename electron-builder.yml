@@ -51,7 +51,9 @@ dmg:
       path: /Applications
 
 win:
-  icon: resources/app.ico
+  # 与 macOS 共用同一张 1024×1024 PNG，由 electron-builder 转成多尺寸 .ico
+  # （含 16–256 各档）；原来的 resources/app.ico 只有 128×128，会被拒绝。
+  icon: resources/app-icon.png
   executableName: AskShot
   target:
     - nsis

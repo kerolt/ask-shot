@@ -33,7 +33,7 @@ npm run package:win
 
 - 等价于 `npm run build && electron-builder --win --publish never`，**必须在 Windows 上运行**：写 EXE 图标与版本资源要调用 rcedit，macOS 上还需要额外的 wine 环境。
 - 产物：`-setup.exe`（NSIS 安装包，非一键模式、可改安装目录、创建开始菜单与桌面快捷方式、卸载保留 `%APPDATA%/AskShot`）与 `.zip`（解压即用）。
-- 图标：`resources/app.ico`；可执行文件名为 `AskShot.exe`（`win.executableName`）。
+- 图标：与 macOS 共用 `resources/app-icon.png`（1024 × 1024），由 electron-builder 转成含 16–256 各档的 `.ico`；可执行文件名为 `AskShot.exe`（`win.executableName`）。
 - 架构默认当前机器，可用 `--x64` / `--arm64` 覆盖；electron-builder 会自行下载 NSIS 与代码签名工具（首次打包需要网络）。
 
 ### 打包内容
