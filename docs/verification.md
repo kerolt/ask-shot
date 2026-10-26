@@ -29,6 +29,13 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-26 首次发版失败与修复
+
+- 首次 tag `v2.0.0` 的 Release 在 `npm ci` 失败：macOS 与 Windows 两个 job 同一阶段退出，报 `Exit handler never called!`。用与 CI 相同的 Node 22.23.4（npm 10.9.9）在干净副本上复现，npm debug 日志显示 106 条 `resolved` 指向内网镜像 `bnpm.byted.org`（上游 lockfile 遗留），公网 runner 解析失败（`ENOTFOUND`），npm 10 把这个网络错误表现成了 `Exit handler never called!`。
+- 修复：把 `package-lock.json` 中 106 条内网地址改成 `registry.npmjs.org`；CI 的 `npm ci` 加 `--replace-registry-host=always` 兜底（用改动前的旧 lockfile 实测也能装成功）。
+- 同时修复：`npm test` 原来写成 `node --test tests/`，Node 22 会把目录当模块解析并报 `MODULE_NOT_FOUND`；改为 `node --test "tests/**/*.test.ts"`，Node 22.23.4 与 Node 26 都通过 25 项。
+- 修复后在 Node 22.23.4 的干净副本上重跑：`npm ci`（585 个包）、`npm run check`、`npm test` 全部通过，随后重新打 `v2.0.0` 标签触发发布。
+
 ## 2026-10-26 打包链切换到 electron-builder
 
 - 打包从 `@electron/packager` + 手写 stage 脚本（`scripts/package-mac.ts`、`scripts/package-win.ts`）整体换成 electron-builder 26.18.0，配置集中在 `electron-builder.yml`：`files` 白名单（`out/`、`config/`、`resources/`、`package.json`、三个许可证文件）、`asar: true`、`npmRebuild: false`，生产依赖由工具按 `dependencies` 自动收集。两个旧脚本与 `@electron/packager` 依赖已删除。

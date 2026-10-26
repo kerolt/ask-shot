@@ -116,6 +116,7 @@ macOS 侧只有 adhoc 签名（`codesign --sign -`），Windows 侧完全没有 
 | 现象 | 原因与处理 |
 | --- | --- |
 | `npm run package:win` 在 macOS 上失败 | Windows 打包需要 Windows（或 wine + rcedit）；用 `windows-latest` runner |
+| `npm ci` 报 `Exit handler never called!` 或 `ENOTFOUND` | `package-lock.json` 里有内网镜像（如 `bnpm.byted.org`）地址；改成 `registry.npmjs.org`，或 `npm ci --replace-registry-host=always` |
 | electron-builder 下载 Electron / NSIS 失败 | 网络或镜像限制；可设 `ELECTRON_MIRROR`、`ELECTRON_BUILDER_BINARIES_MIRROR` 后重试 |
 | macOS 提示应用「已损坏」 | 未公证 + quarantine 属性；右键打开或 `xattr -dr com.apple.quarantine` |
 | arm64 打包后应用无法启动 | `mac.identity` 被设成了 `null`，arm64 需要至少 adhoc 签名；保持 `"-"` |

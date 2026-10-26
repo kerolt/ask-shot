@@ -12,7 +12,7 @@
     "build": "npm run build:phone && npm run build:app",
     "dev": "node scripts/build-phone.ts && node scripts/launch-electron.ts dev",
     "start": "npm run build && node scripts/launch-electron.ts preview",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/**/*.test.ts\"",
     "test:ui": "playwright test",
     "check": "node scripts/check.ts",
     "test:desktop": "node scripts/smoke-desktop.ts",

@@ -29,7 +29,9 @@ jobs:
           cache: npm
 
       - name: 安装依赖
-        run: npm ci
+        # replace-registry-host=always：即使 lockfile 里残留公司内网镜像地址，
+        # 也按 runner 配置的 registry 解析，避免 ENOTFOUND 与 npm 的误导性崩溃。
+        run: npm ci --no-audit --no-fund --replace-registry-host=always
 
       - name: 类型与构建检查
         run: npm run check
@@ -62,7 +64,9 @@ jobs:
           cache: npm
 
       - name: 安装依赖
-        run: npm ci
+        # replace-registry-host=always：即使 lockfile 里残留公司内网镜像地址，
+        # 也按 runner 配置的 registry 解析，避免 ENOTFOUND 与 npm 的误导性崩溃。
+        run: npm ci --no-audit --no-fund --replace-registry-host=always
 
       - name: 类型与构建检查
         run: npm run check
