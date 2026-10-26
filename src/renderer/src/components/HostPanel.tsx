@@ -1,4 +1,4 @@
-import { Check, ScanLine } from "lucide-react";
+import { Check, ScanLine, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, type BadgeVariant } from "../../../ui/components/badge.tsx";
 import { Button } from "../../../ui/components/button.tsx";
@@ -21,6 +21,8 @@ interface HostPanelProps {
   onCopyPath: () => void;
   onCopyAddress: () => void;
   onSelectNetwork: (address: string) => void;
+  captureNotice: { text: string; error: boolean } | null;
+  onDismissCaptureNotice: () => void;
 }
 
 export function HostPanel({
@@ -32,6 +34,8 @@ export function HostPanel({
   onCopyPath,
   onCopyAddress,
   onSelectNetwork,
+  captureNotice,
+  onDismissCaptureNotice,
 }: HostPanelProps) {
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -212,6 +216,32 @@ export function HostPanel({
               {testing ? "检查中…" : "检查截屏"}
             </Button>
           </div>
+          {captureNotice && (
+            <div
+              id="capture-notice"
+              role="status"
+              aria-live="polite"
+              className={
+                "mt-2 flex items-start gap-1 rounded-md border px-2 py-1.5 text-xs leading-relaxed " +
+                (captureNotice.error
+                  ? "border-destructive/30 bg-destructive/5 text-destructive"
+                  : "border-primary/30 bg-primary/5 text-foreground")
+              }
+            >
+              <span className="min-w-0 flex-1 break-words">
+                {captureNotice.text}
+              </span>
+              <button
+                type="button"
+                aria-label="关闭截屏提示"
+                title="关闭"
+                onClick={onDismissCaptureNotice}
+                className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

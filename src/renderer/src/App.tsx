@@ -30,7 +30,9 @@ function deviceActivity(lastSeen: number): string {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error
-    ? error.message.replace(/^Error invoking remote method .*?: /, "")
+    ? error.message
+        .replace(/^Error invoking remote method .*?: /, "")
+        .replace(/^Error: /, "")
     : String(error);
 }
 
@@ -60,6 +62,11 @@ export function App() {
   const [testing, setTesting] = useState(false);
   // 提示词增删改后递增：让快捷键区块重新拉取可绑定列表。
   const [promptVersion, setPromptVersion] = useState(0);
+  // 检查截屏的结果只在左栏权限卡片内展示，可手动关闭。
+  const [captureNotice, setCaptureNotice] = useState<{
+    text: string;
+    error: boolean;
+  } | null>(null);
   const busy = useRef(false);
 
   const applyState = useCallback((next: ConnectionState) => {
@@ -159,13 +166,15 @@ export function App() {
             "已切换局域网地址。",
           )
         }
+        captureNotice={captureNotice}
+        onDismissCaptureNotice={() => setCaptureNotice(null)}
         onTest={() => {
           if (testing) return;
           setTesting(true);
           void window.snap
             .testCapture()
             .then((result) =>
-              setNotice({
+              setCaptureNotice({
                 text:
                   "截屏成功 · " +
                   result.width +
@@ -173,15 +182,10 @@ export function App() {
                   result.height +
                   "，可以在手机上开始使用。",
                 error: false,
-                source: "action",
               }),
             )
             .catch((error: unknown) =>
-              setNotice({
-                text: errorMessage(error),
-                error: true,
-                source: "action",
-              }),
+              setCaptureNotice({ text: errorMessage(error), error: true }),
             )
             .finally(() => setTesting(false));
         }}

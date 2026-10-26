@@ -88,6 +88,21 @@ async function main(): Promise<void> {
     const copiedText = await app.evaluate(({ clipboard }) => clipboard.readText());
     expect(copiedText).toContain("http://");
     await expect(page.locator("#notice")).not.toContainText("已复制");
+    // 检查截屏的提示显示在左栏权限卡片内并可关闭，主栏提示区不出现。
+    await page.locator("#test").click();
+    await expect(page.locator("#capture-notice")).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        Boolean(document.querySelector("#capture-notice")?.closest("aside")),
+      ),
+    ).toBe(true);
+    await expect(page.locator("#notice")).not.toContainText("截屏");
+    await page.screenshot({
+      path: path.join(root, "artifacts/desktop-capture-notice.png"),
+      scale: "css",
+    });
+    await page.getByRole("button", { name: "关闭截屏提示" }).click();
+    await expect(page.locator("#capture-notice")).toHaveCount(0);
     await page.locator("summary").filter({ hasText: "快捷键截图" }).click();
     await page.locator("#hotkey-recorder").click();
     await page.keyboard.press("Control+Alt+J");
