@@ -11,13 +11,14 @@ AskShot is an Electron desktop companion and a LAN phone web experience with a b
 - `npm ci`: install Node dependencies. Node 22.18+ is required; no other setup.
 - `npm run dev`: build once, then launch Electron with rebuild-on-change.
 - `npm start`: build `out/` and open the real desktop App.
-- `npm run check`: `tsc --noEmit`, browser builds, and catalog validation.
+- `npm run check`: `tsc --noEmit`, browser builds, catalog validation, and a runtime dependency audit (`scripts/check-package-deps.ts` fails when a non-optional peer dependency is missing from `dependencies`, because electron-builder does not pack peer deps).
 - `npm test`: offline unit tests (pairing / gateway / provider store / hotkeys / chat storage); Node executes `src/**/*.ts` directly.
 - `npx playwright install chromium webkit && npm run test:ui`: phone flows against a local mock model service.
 - `npm run test:desktop`: isolated Electron launch, native capture, hotkey registration, close-to-tray check.
 - `npm run package:mac`: electron-builder dmg + zip in `build/dist/`; macOS host only.
 - `npm run package:win`: electron-builder NSIS installer + zip; Windows host only.
 - `npm run package:dir`: unpacked app under `build/dist/` for quick local checks.
+- `npm run test:packaged`: copy the packaged `.app` outside the repo and boot it with Playwright (macOS); the only check that proves the bundle's own `node_modules` are complete.
 - `.github/workflows/release.yml`: on a `v*` tag, build both platforms and publish the installers as a GitHub Release. See `docs/releasing.md`.
 
 ## Implementation

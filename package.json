@@ -1,6 +1,6 @@
 {
   "name": "ask-shot",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "桌面连接，手机解题",
@@ -14,8 +14,10 @@
     "start": "npm run build && node scripts/launch-electron.ts preview",
     "test": "node --test \"tests/**/*.test.ts\"",
     "test:ui": "playwright test",
-    "check": "node scripts/check.ts",
+    "check": "node scripts/check.ts && node scripts/check-package-deps.ts",
+    "check:deps": "node scripts/check-package-deps.ts",
     "test:desktop": "node scripts/smoke-desktop.ts",
+    "test:packaged": "node scripts/smoke-packaged.ts",
     "package:mac": "npm run build && electron-builder --mac --publish never",
     "package:win": "npm run build && electron-builder --win --publish never",
     "package:dir": "npm run build && electron-builder --dir --publish never"
@@ -32,7 +34,8 @@
     "qrcode": "1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.0"
+    "tailwind-merge": "^3.7.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

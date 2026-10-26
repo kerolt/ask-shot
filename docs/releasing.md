@@ -43,6 +43,17 @@ npm run package:win
 - `asar: true`：桌面窗口、手机页面与 `/snap/assets` 静态资源都从 `app.asar` 读取，已在打包产物上实测通过。
 - `npmRebuild: false`：没有原生模块（`node:sqlite` 是 Node 内置），跳过 rebuild。
 
+### 打包产物自检
+
+```bash
+npm run check:deps      # 生产依赖的非可选 peer 是否都在 dependencies 里
+npm run test:packaged   # 把 .app 复制到仓库外启动，断言标题、网关就绪与 /snap/pair 200
+```
+
+electron-builder 只沿 `dependencies` / `optionalDependencies` 收集 `node_modules`，**`peerDependencies` 不会进包**。AI SDK 把 `zod` 声明成 peer，所以 `zod` 必须是根 `dependencies` 的显式依赖；2.0.0 就是因为漏了它，安装到 `/Applications` 后主进程直接 `ERR_MODULE_NOT_FOUND`。
+
+`test:packaged` 会先把 `.app` 复制到仓库外（`ditto`）再启动：如果直接在 `build/dist` 里跑，Node 会沿真实目录向上解析到仓库根的 `node_modules`，把漏打的依赖掩盖掉。CI 的 macOS job 在打包后会自动跑这两个检查。
+
 ## CI 发布流程
 
 工作流：[`.github/workflows/release.yml`](../.github/workflows/release.yml)。
@@ -63,7 +74,7 @@ npm run package:win
 说明：
 
 - 工作流权限为 `contents: write`，`release` job 需要它来创建 Release。
-- 两个平台都先跑 `npm run check` 与 `npm test`：Windows job 同时覆盖了 Windows 上的类型检查、浏览器构建与离线单测。
+- 两个平台都先跑 `npm run check` 与 `npm test`：Windows job 同时覆盖了 Windows 上的类型检查、浏览器构建与离线单测；macOS job 在打包后再跑 `npm run test:packaged`，防止把缺依赖的包装进 Release。
 - 没有安装 Playwright 浏览器：`npm run check` 只做类型检查、浏览器构建与目录校验，`npm test` 是离线单元测试，均不启动真实浏览器。
 - 产物名带 `${version}` 与 `${arch}`，新增架构（例如给 macOS job 加 `--x64`）不会覆盖已有文件，`release` job 用 `artifacts/*` 通配上传。
 - artifact 默认保留 90 天，可在仓库设置里调整。
@@ -120,6 +131,7 @@ macOS 侧只有 adhoc 签名（`codesign --sign -`），Windows 侧完全没有 
 | electron-builder 下载 Electron / NSIS 失败 | 网络或镜像限制；可设 `ELECTRON_MIRROR`、`ELECTRON_BUILDER_BINARIES_MIRROR` 后重试 |
 | macOS 提示应用「已损坏」 | 未公证 + quarantine 属性；右键打开或 `xattr -dr com.apple.quarantine` |
 | arm64 打包后应用无法启动 | `mac.identity` 被设成了 `null`，arm64 需要至少 adhoc 签名；保持 `"-"` |
+| 安装后启动报 `Cannot find package 'xxx'` | 该包是某个依赖的 peer 依赖，没进安装包；加进根 `dependencies`，并用 `npm run check:deps` / `npm run test:packaged` 复验 |
 | 手机页面 404 / 聊天页打不开 | 打包前没有 `out/phone`；`package:*` 已内置 `npm run build`，手动构建时先 `node scripts/build-phone.ts` |
 | dmg 里没有「应用程序」快捷方式 | `dmg.contents` 被改动；恢复 `/Applications` 链接项 |
 | 产物体积偏大（约 361 MB） | Electron Framework 占主要部分；`asar: true` 已压缩应用代码，剩余是运行时 |

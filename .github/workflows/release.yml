@@ -42,6 +42,11 @@ jobs:
       - name: 打包 macOS 安装包
         run: npm run package:mac
 
+      - name: 打包产物启动检查
+        # 把 .app 复制到仓库外启动：住在 build/ 里会向上解析到仓库 node_modules，
+        # 漏打的依赖就测不出来（2.0.0 的 zod 就是这样漏过的）。
+        run: npm run test:packaged
+
       - name: 列出产物
         run: ls -lh build/dist
 

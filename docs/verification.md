@@ -29,6 +29,18 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-26 2.0.0 启动崩溃与 2.0.1 修复
+
+- 现象：2.0.0 安装到 `/Applications/AskShot.app` 后启动即弹「A JavaScript error occurred in the main process」，`ERR_MODULE_NOT_FOUND: Cannot find package 'zod'`，导入位置是 asar 里的 `@ai-sdk/provider-utils`。
+- 根因：`zod` 是 `ai` / `@ai-sdk/*` 的 **peerDependency**，npm 7+ 会自动把它装到仓库根 `node_modules`，所以源码态与本地打包测试都正常；electron-builder 只沿 `dependencies` / `optionalDependencies` 收集 `node_modules`，peer 依赖不会进包。此前本地「验证通过」是因为 `.app` 还在仓库内，Node 沿真实目录向上解析到了仓库根的 `node_modules/zod`；装到 `/Applications` 后这个兜底消失，主进程启动即崩。
+- 修复：
+  - `zod` 加进根 `dependencies`（`^4.6.7`），asar 内确认包含 `node_modules/zod`（744 个文件）。
+  - 新增 `scripts/check-package-deps.ts`：按 electron-builder 的收集规则遍历生产依赖，任何非可选 peer 不在 `dependencies` 里就报错；已接入 `npm run check` 与独立的 `npm run check:deps`。
+  - 新增 `scripts/smoke-packaged.ts`（`npm run test:packaged`）：用 `ditto` 把 `.app` 复制到仓库外（Home 下的非隐藏目录）再启动，断言窗口标题、`snap.state().ready`、`packaged` 与 `/snap/pair` 返回 200；CI 的 macOS job 在打包后执行它。
+  - 复制必须用 `ditto`：`fs.cpSync` 复制 `.app` 会破坏 bundle 元数据，Electron 起来后报 `icudtl.dat not found` 并以 SIGTRAP 退出；工作目录也不能用隐藏目录，否则 Express 的 `sendFile` 忽略 dotfile，`/snap/pair` 会 404。
+- 已验证：`npm run check`、`npm test`（25 项）通过；`npm run package:dir` 后 `npm run test:packaged` 在 `~/askshot-smoke-*` 启动成功（title AskShot、ready、packaged、phonePage 200）。该冒烟脚本在修复前对同一产物确实失败，说明能拦住这类回归。
+- 尚未验证：Windows 侧没有对应的打包产物启动检查（脚本仅 macOS），Windows 安装器的启动仍依赖人工验证。
+
 ## 2026-10-26 首次发版失败与修复
 
 - 首次 tag `v2.0.0` 的 Release 在 `npm ci` 失败：macOS 与 Windows 两个 job 同一阶段退出，报 `Exit handler never called!`。用与 CI 相同的 Node 22.23.4（npm 10.9.9）在干净副本上复现，npm debug 日志显示 106 条 `resolved` 指向内网镜像 `bnpm.byted.org`（上游 lockfile 遗留），公网 runner 解析失败（`ENOTFOUND`），npm 10 把这个网络错误表现成了 `Exit handler never called!`。
