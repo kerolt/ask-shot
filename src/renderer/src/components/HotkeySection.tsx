@@ -101,16 +101,22 @@ export function HotkeySection({ onNotice, promptVersion }: HotkeySectionProps) {
             )}
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <KeyRecorder value={hotkey} disabled={saving} onChange={setHotkey} />
+            <div className="w-32 shrink-0">
+              <KeyRecorder
+                value={hotkey}
+                disabled={saving}
+                onChange={setHotkey}
+              />
+            </div>
             <select
               aria-label="提示词"
               value={promptId}
               onChange={(event) => setPromptId(event.target.value)}
-              className="h-9 w-28 shrink-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {prompts.map((prompt) => (
                 <option key={prompt.id} value={prompt.id}>
-                  {prompt.name}
+                  {prompt.custom ? prompt.name : prompt.name + "（内置）"}
                 </option>
               ))}
             </select>
