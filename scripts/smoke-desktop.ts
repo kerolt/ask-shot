@@ -83,6 +83,11 @@ async function main(): Promise<void> {
       );
     });
     expect(inSidebar).toBe(true);
+    // 点击地址即复制，且复制提示不占用主栏提示区。
+    await page.locator("#address").click();
+    const copiedText = await app.evaluate(({ clipboard }) => clipboard.readText());
+    expect(copiedText).toContain("http://");
+    await expect(page.locator("#notice")).not.toContainText("已复制");
     await page.locator("summary").filter({ hasText: "快捷键截图" }).click();
     await page.locator("#hotkey-recorder").click();
     await page.keyboard.press("Control+Alt+J");

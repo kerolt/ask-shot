@@ -1,4 +1,5 @@
-import { ScanLine } from "lucide-react";
+import { Check, ScanLine } from "lucide-react";
+import { useRef, useState } from "react";
 import { Badge, type BadgeVariant } from "../../../ui/components/badge.tsx";
 import { Button } from "../../../ui/components/button.tsx";
 import type { ConnectionState } from "../../../shared/contracts.ts";
@@ -32,6 +33,8 @@ export function HostPanel({
   onCopyAddress,
   onSelectNetwork,
 }: HostPanelProps) {
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const granted = state?.permission === "granted";
   const pending = state?.permission === "not-determined";
   const devMode = state ? !state.packaged : false;
@@ -61,24 +64,27 @@ export function HostPanel({
 
         <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
           <div>
-            <p className="text-xs text-muted-foreground">在手机浏览器打开</p>
-            <div className="mt-1 flex items-center gap-1.5">
-              <code
-                id="address"
-                className="min-w-0 flex-1 truncate rounded border border-border bg-card px-2 py-1 text-xs"
-              >
-                {state?.baseUrl ?? ""}
-              </code>
-              <Button
-                id="copy"
-                variant="ghost"
-                size="sm"
-                className="h-6 shrink-0 px-2 text-xs"
-                onClick={onCopyAddress}
-              >
-                复制
-              </Button>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              点击复制，浏览器中打开
+            </p>
+            <button
+              id="address"
+              type="button"
+              title={state?.baseUrl ?? ""}
+              aria-label={"复制连接地址 " + (state?.baseUrl ?? "")}
+              onClick={() => {
+                onCopyAddress();
+                setCopied(true);
+                if (copyTimer.current) clearTimeout(copyTimer.current);
+                copyTimer.current = setTimeout(() => setCopied(false), 1500);
+              }}
+              className="mt-1 flex w-full items-start gap-1 rounded border border-border bg-card px-2 py-1 text-left text-xs leading-snug break-all hover:bg-accent/40"
+            >
+              <span className="min-w-0 flex-1">{state?.baseUrl ?? ""}</span>
+              <span className="flex size-3.5 shrink-0 items-center justify-center text-primary">
+                {copied && <Check className="size-3.5" aria-hidden="true" />}
+              </span>
+            </button>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">连接码</p>

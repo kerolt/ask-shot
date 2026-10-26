@@ -151,12 +151,8 @@ export function App() {
             "已复制 App 路径",
           )
         }
-        onCopyAddress={() =>
-          void run(
-            () => window.snap.copyAddress(),
-            "连接地址已复制。手机浏览器打开后，输入连接码即可。",
-          )
-        }
+        // 复制反馈只出现在左栏地址本身，不占用主栏提示区。
+        onCopyAddress={() => void run(() => window.snap.copyAddress())}
         onSelectNetwork={(address) =>
           void run(
             () => window.snap.selectNetwork(address),
