@@ -5,7 +5,6 @@ import { DevicesSection, type DeviceRow } from "./components/DevicesSection.tsx"
 import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
 import { HotkeySection } from "./components/HotkeySection.tsx";
 import { PromptSection } from "./components/PromptSection.tsx";
-import { ManualSection } from "./components/ManualSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
 import { Button } from "../../ui/components/button.tsx";
 
@@ -152,6 +151,18 @@ export function App() {
             "已复制 App 路径",
           )
         }
+        onCopyAddress={() =>
+          void run(
+            () => window.snap.copyAddress(),
+            "连接地址已复制。手机浏览器打开后，输入连接码即可。",
+          )
+        }
+        onSelectNetwork={(address) =>
+          void run(
+            () => window.snap.selectNetwork(address),
+            "已切换局域网地址。",
+          )
+        }
         onTest={() => {
           if (testing) return;
           setTesting(true);
@@ -239,20 +250,6 @@ export function App() {
               promptVersion={promptVersion}
               onNotice={(text, error) =>
                 setNotice({ text, error: error ?? false, source: "action" })
-              }
-            />
-          </div>
-          <div className="mt-5">
-            <ManualSection
-              state={state}
-              onCopy={() =>
-                void run(
-                  () => window.snap.copyAddress(),
-                  "连接地址已复制。手机浏览器打开后，输入连接码即可。",
-                )
-              }
-              onSelectNetwork={(address) =>
-                void run(() => window.snap.selectNetwork(address))
               }
             />
           </div>

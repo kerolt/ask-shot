@@ -37,7 +37,7 @@ HTTP 局域网链路没有传输加密，不提供公网反向代理部署方案
 
 ## 全局快捷键
 
-提示词分两层：`config/prompts.json` 是只读内置种子，自定义提示词存 userData 的 `prompts.json`（`src/main/chat/prompt-store.ts`，`custom-xxxxxxxx` 前缀，名称 60 / 说明 200 / 内容 8000 字符上限），启动时合并成一张表；删除被快捷键引用的提示词会被拒绝。桌面端录制快捷键经 `src/shared/accelerator.ts` 把物理按键转成 Electron accelerator（必须带修饰键），与手动输入等价。
+提示词分两层：`config/prompts.json` 是只读内置种子，自定义提示词存 userData 的 `prompts.json`（`src/main/chat/prompt-store.ts`，`custom-xxxxxxxx` 前缀，名称 60 / 说明 200 / 内容 8000 字符上限），启动时合并成一张表；删除被快捷键引用的提示词会被拒绝。桌面端录制快捷键经 `src/shared/accelerator.ts` 把物理按键转成 Electron accelerator（必须带修饰键）。左侧栏承载连接信息（浏览器地址、连接码、局域网地址选择）与截屏授权，主栏负责扫码、设备、提示词与快捷键。
 
 `src/main/hotkeys.ts` 通过 Electron `globalShortcut` 注册（macOS / Windows 通用），绑定保存在 userData 的 `hotkeys.json`，默认 `Ctrl+Alt+X → ACM_hard`、`Ctrl+Alt+V → pattern_reasoning`。按下即截屏并按绑定提示词发送到默认模型，问答**追加到手机当前打开的对话**（手机未打开任何对话时新建）；结果通过 IPC 事件在桌面窗口提示。注册冲突不阻塞其他快捷键，错误展示在窗口的快捷键列表里。
 

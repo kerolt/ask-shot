@@ -73,16 +73,24 @@ async function main(): Promise<void> {
       scale: "css",
     });
     await page.getByRole("button", { name: "取消" }).click();
+    // 连接信息（地址 / 连接码 / 局域网地址）位于左侧栏。
+    const inSidebar = await page.evaluate(() => {
+      const aside = document.querySelector("aside");
+      return Boolean(
+        aside?.querySelector("#address") &&
+          aside?.querySelector("#code") &&
+          aside?.querySelector("#networks"),
+      );
+    });
+    expect(inSidebar).toBe(true);
     await page.locator("summary").filter({ hasText: "快捷键截图" }).click();
-    await page.locator("summary").filter({ hasText: "手动输入" }).click();
     await page.locator("#hotkey-recorder").click();
     await page.keyboard.press("Control+Alt+J");
-    await expect(page.locator("#hotkey-input")).toHaveValue("Control+Alt+J");
+    await expect(page.locator("#hotkey-recorder")).toContainText("Ctrl+Alt+J");
     await page.screenshot({
       path: path.join(root, "artifacts/desktop-hotkey-recorder.png"),
       scale: "css",
     });
-    await page.locator("#hotkey-input").fill("");
     const capture = await page.evaluate(async () => {
       try {
         return { success: true, ...(await window.snap.testCapture()) };

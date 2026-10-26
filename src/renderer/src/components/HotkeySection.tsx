@@ -100,49 +100,23 @@ export function HotkeySection({ onNotice, promptVersion }: HotkeySectionProps) {
               </p>
             )}
           </div>
-          <div className="mt-3 flex items-end gap-2">
-            <div className="flex-1">
-              <span className="text-xs text-muted-foreground">快捷键</span>
-              <KeyRecorder
-                value={hotkey}
-                disabled={saving}
-                onChange={setHotkey}
-              />
-              <details className="mt-1">
-                <summary className="cursor-pointer select-none text-xs text-muted-foreground">
-                  手动输入
-                </summary>
-                <input
-                  id="hotkey-input"
-                  aria-label="手动输入快捷键"
-                  value={hotkey}
-                  placeholder="如 Ctrl+Alt+S"
-                  spellCheck={false}
-                  onChange={(event) => setHotkey(event.target.value)}
-                  className="mt-1 h-8 w-full rounded-md border border-input bg-card px-3 font-mono text-xs shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                />
-              </details>
-            </div>
-            <div className="flex-1">
-              <label htmlFor="hotkey-prompt" className="text-xs text-muted-foreground">
-                提示词
-              </label>
-              <select
-                id="hotkey-prompt"
-                value={promptId}
-                onChange={(event) => setPromptId(event.target.value)}
-                className="mt-1 h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                {prompts.map((prompt) => (
-                  <option key={prompt.id} value={prompt.id}>
-                    {prompt.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="mt-3 flex items-center gap-2">
+            <KeyRecorder value={hotkey} disabled={saving} onChange={setHotkey} />
+            <select
+              aria-label="提示词"
+              value={promptId}
+              onChange={(event) => setPromptId(event.target.value)}
+              className="h-9 w-28 shrink-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {prompts.map((prompt) => (
+                <option key={prompt.id} value={prompt.id}>
+                  {prompt.name}
+                </option>
+              ))}
+            </select>
             <Button
               size="sm"
-              className="mb-0.5"
+              className="shrink-0"
               disabled={saving || !hotkey.trim()}
               onClick={() => {
                 void apply(async () => {

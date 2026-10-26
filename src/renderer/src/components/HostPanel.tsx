@@ -1,4 +1,4 @@
-import { MonitorSmartphone, ScanLine } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { Badge, type BadgeVariant } from "../../../ui/components/badge.tsx";
 import { Button } from "../../../ui/components/button.tsx";
 import type { ConnectionState } from "../../../shared/contracts.ts";
@@ -18,6 +18,8 @@ interface HostPanelProps {
   onPermission: () => void;
   onTest: () => void;
   onCopyPath: () => void;
+  onCopyAddress: () => void;
+  onSelectNetwork: (address: string) => void;
 }
 
 export function HostPanel({
@@ -27,6 +29,8 @@ export function HostPanel({
   onPermission,
   onTest,
   onCopyPath,
+  onCopyAddress,
+  onSelectNetwork,
 }: HostPanelProps) {
   const granted = state?.permission === "granted";
   const pending = state?.permission === "not-determined";
@@ -48,18 +52,65 @@ export function HostPanel({
       </div>
 
       <div className="flex flex-1 flex-col gap-5 px-6 pb-6 pt-5">
-        <div
-          className="flex h-32 items-center justify-center rounded-lg border border-border bg-muted/60"
-          aria-hidden="true"
-        >
-          <MonitorSmartphone className="size-14 text-primary/35" />
-        </div>
-
         <div className="space-y-2.5">
           <h2 className="text-sm font-semibold">这台电脑</h2>
           <Badge id="service-status" variant={status.variant} role="status">
             {status.text}
           </Badge>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
+          <div>
+            <p className="text-xs text-muted-foreground">在手机浏览器打开</p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <code
+                id="address"
+                className="min-w-0 flex-1 truncate rounded border border-border bg-card px-2 py-1 text-xs"
+              >
+                {state?.baseUrl ?? ""}
+              </code>
+              <Button
+                id="copy"
+                variant="ghost"
+                size="sm"
+                className="h-6 shrink-0 px-2 text-xs"
+                onClick={onCopyAddress}
+              >
+                复制
+              </Button>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">连接码</p>
+            <strong
+              id="code"
+              className="mt-0.5 block text-base font-semibold tracking-widest"
+            >
+              {state?.code
+                ? state.code.slice(0, 3) + " " + state.code.slice(3)
+                : "··· ···"}
+            </strong>
+          </div>
+          <div>
+            <label htmlFor="networks" className="text-xs text-muted-foreground">
+              局域网地址
+            </label>
+            <select
+              id="networks"
+              value={state?.selectedAddress ?? ""}
+              onChange={(event) => onSelectNetwork(event.target.value)}
+              className="mt-1 h-8 w-full rounded-md border border-input bg-card px-2 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {(state?.networks ?? []).map((item) => (
+                <option key={item.address} value={item.address}>
+                  {item.name + " · " + item.address}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            手机连不上时可换用个人热点。
+          </p>
         </div>
 
         <div className="rounded-lg border border-border bg-muted/40 p-4">
