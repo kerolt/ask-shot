@@ -285,7 +285,7 @@ export function ModelsApp() {
       </details>
 
       <footer className="mt-8 pb-4 text-center text-xs text-muted-foreground">
-        Snap-Solver
+        AskShot
       </footer>
 
       <dialog

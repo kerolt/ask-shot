@@ -1,6 +1,6 @@
 # 验收记录
 
-更新日期：2026-10-24。源码开发态，未公证、未发布安装包。
+更新日期：2026-10-26。源码开发态，未公证、未发布安装包。
 
 ## 已实际验证
 
@@ -28,6 +28,26 @@
 | OpenAI Responses | 真实框架将 Chat Completions 风格图片消息转成 `input_image` 并路由到 `/responses`，通过本地模拟端点验证 |
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
+
+## 2026-10-26 打包链切换到 electron-builder
+
+- 打包从 `@electron/packager` + 手写 stage 脚本（`scripts/package-mac.ts`、`scripts/package-win.ts`）整体换成 electron-builder 26.18.0，配置集中在 `electron-builder.yml`：`files` 白名单（`out/`、`config/`、`resources/`、`package.json`、三个许可证文件）、`asar: true`、`npmRebuild: false`，生产依赖由工具按 `dependencies` 自动收集。两个旧脚本与 `@electron/packager` 依赖已删除。
+- 平台产物：macOS `dmg` + `zip`，Windows `nsis` 安装包 + `zip`，`artifactName` 带版本与架构；`npm run package:dir` 只出未压缩目录用于本地检查。`package.json` 增加 `author`（electron-builder 需要）。
+- 签名：`mac.identity: "-"` 走 adhoc 签名。`identity: null` 会在 arm64 上产出无法运行的应用，实测 `codesign --verify --deep --strict` 只有 adhoc 时才通过。
+- 已验证（macOS arm64 本机）：`npm run package:dir` 产出 `build/dist/mac-arm64/AskShot.app`（361 MB，`CFBundleIdentifier=com.askshot.desktop`，`codesign --verify --deep --strict` 通过）；用 Playwright 启动打包产物，窗口标题 AskShot、`snap.state()` 为 `ready`、`packaged: true`、`appName: AskShot`；手机 `/snap/pair` 返回 200（标题「连接电脑 · AskShot」），`/snap/assets/chat.js` 返回 200，确认 asar 内的手机页面与静态资源可用。
+- `npm run package:mac` 产出 `AskShot-2.0.0-dev-mac-arm64.dmg`（132 MB）与同名 `.zip`（127 MB）；dmg 挂载后包含 `AskShot.app` 与 `Applications` 链接，dmg 内应用签名校验通过；zip 解压出的应用再次启动，手机配对页与静态资源均 200。
+- `npm run check` 通过、`npm test` 25 项通过；`electron-builder.yml` 与工作流均通过严格 YAML 解析。
+- 未验证：Windows 上的 NSIS / zip 真实构建（rcedit、NSIS 下载、安装器行为）、macOS x64 产物、真实 `v*` tag 的 Release 发布；本机为 macOS，Windows 打包只能由 CI 首次运行确认。
+
+## 2026-10-26 改名 AskShot、上游协议与发布 CI
+
+- 仓库目录与 `package.json` 名称改为 `ask-shot` / AskShot；Electron 应用名、窗口标题、菜单、托盘提示、桌面与手机页面品牌、HTML title、macOS bundle id（`com.askshot.desktop`）与打包应用名同步。源码内部标识（`snap:` IPC、`/snap/` 路由、`SNAP_*` 环境变量、`.snapsolver` 旧配置目录）保持不变，避免打断既有配对、迁移与数据。
+- userData 随应用名变化：新增 `src/main/user-data.ts`，首次启动把旧 `Snap-Solver` 目录整体复制成 `AskShot`（先写 `AskShot.migrating` 再改名，旧目录保留），`SNAP_DATA_DIR` 隔离启动不迁移；`npm test` 新增 4 项覆盖首次迁移、已有新目录不覆盖、无旧目录不创建、清理中断残留。
+- 协议：上游 [Zippland/Snap-Solver](https://github.com/Zippland/Snap-Solver) 为 Apache-2.0，`LICENSE` 保留上游版权段；新增 `NOTICE`（归属与修改清单）与 README「来源与开源协议」，`THIRD_PARTY_NOTICES.md` 增补上游来源与打包附带要求，`AGENTS.md` 增加 Licensing 约定。
+- 发布：新增 `.github/workflows/release.yml`，`package.json` 增加 `package:win`（当时先用 `scripts/package-win.ts` 加 `@electron/packager`；同日随后整体切到 electron-builder，见上一节，两个脚本已删除）。`docs/releasing.md` 记录本地打包、CI 流程、未签名后果与证书落点。
+- `npm test` 改为 `node --test tests/`：Windows 的 `cmd` 不展开 glob，目录参数在两个平台一致。
+- 已验证：`npm run check` 通过；`npm test` 25 项通过；`npm run package:mac` 产出 `build/dist/AskShot-darwin-arm64/AskShot.app`（397 MB，`CFBundleName=AskShot`、`CFBundleIdentifier=com.askshot.desktop`、版本 2.0.0，`codesign --verify --deep --strict` 通过，`Contents/Resources/app` 内包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`；用独立数据目录启动打包应用，网关写入 `network.json`（端口 49688）并生成 `chat/`、`hotkeys.json`、`providers`、`prompts`）；`npm run test:desktop` 启动后网关就绪、快捷键 2 条、关窗驻留托盘，屏幕权限为 denied（开发态 Electron 未在系统设置授权，属预期，不算通过）；`npm run test:ui` Chromium / WebKit 共 28 项通过。首次全量运行中 WebKit「停止生成保留已输出的部分回答」曾 90 秒超时，单独重跑与随后全量重跑均通过，判定为负载下的偶发超时。
+- 未验证：Windows 上的真实 `package:win`（Electron 下载、rcedit 写 EXE 资源、`Compress-Archive`）与真实 `v*` tag 的 Release 发布，两者只能在 GitHub Actions 首次运行确认。打包仍输出 macOS 26 `.icon` 格式缺失告警（沿用原有 `.icns` 图标），不阻塞产物。
 
 ## 2026-10-26 桌面布局整理
 
@@ -62,7 +82,7 @@
 ## 2026-10-25 文档与打包收尾
 
 - README / AGENTS / 架构说明 / 使用指南按新架构全面更新：移除 Open WebUI 与 Python 相关内容（安装不再需要 setup 与 uv），补全内置聊天层、快捷键、目录与命令说明。
-- `npm run package:mac` 产出无 Python 的 `Snap-Solver.app`（397MB，adhoc 签名）；实际启动打包产物验证：网关就绪（端口写入 network.json）、聊天服务与快捷键配置初始化（chat.db、hotkeys.json 生成）。
+- `npm run package:mac` 产出无 Python 的 `AskShot.app`（397MB，adhoc 签名）；实际启动打包产物验证：网关就绪（端口写入 network.json）、聊天服务与快捷键配置初始化（chat.db、hotkeys.json 生成）。
 
 ## 2026-10-25 提示词全量与全局快捷键
 
@@ -90,7 +110,7 @@
 - `npm test` 10 项通过；新增 4 项离线测试覆盖自定义连接识别、移除后的地址/密钥/索引重排以及地址、密钥、名称、模型名和协议校验。
 - Chromium、WebKit 共 22 项浏览器流程在同一次完整运行中全部通过。新增用例通过手机页面创建包含两个模型名的自定义服务，在原生模型选择器中选中并发送，确认模拟端点收到填写的模型名；随后编辑模型列表，确认旧模型配置被删除；最后移除服务，确认连接和模型配置都清理完成。
 - 使用新的 Runtime 实例复用同一数据目录启动，确认自定义服务、Responses 协议设置和模型配置在重启后恢复。
-- `npm run package:mac` 生成 `build/dist/Snap-Solver-darwin-arm64/Snap-Solver.app`，`codesign --verify --deep --strict` 通过；用独立数据目录启动打包应用，Open WebUI 运行层就绪，屏幕权限为 granted，并生成手机连接地址。
+- `npm run package:mac` 生成 `build/dist/AskShot-darwin-arm64/AskShot.app`，`codesign --verify --deep --strict` 通过；用独立数据目录启动打包应用，Open WebUI 运行层就绪，屏幕权限为 granted，并生成手机连接地址。
 - 测试使用本地模拟端点，外部模型调用为 0 次；本轮没有重复实体手机、Windows 与 Electron 原生截屏验收。
 
 ## 2026-10-23 TypeScript 与 ES module 重构

@@ -1,9 +1,10 @@
 {
-  "name": "snap-solver",
-  "version": "2.0.0-dev",
+  "name": "ask-shot",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "桌面连接，手机解题",
+  "author": "AskShot contributors",
   "main": "out/main/index.js",
   "scripts": {
     "build:phone": "node scripts/build-phone.ts",
@@ -11,11 +12,13 @@
     "build": "npm run build:phone && npm run build:app",
     "dev": "node scripts/build-phone.ts && node scripts/launch-electron.ts dev",
     "start": "npm run build && node scripts/launch-electron.ts preview",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test tests/",
     "test:ui": "playwright test",
     "check": "node scripts/check.ts",
     "test:desktop": "node scripts/smoke-desktop.ts",
-    "package:mac": "node scripts/package-mac.ts"
+    "package:mac": "npm run build && electron-builder --mac --publish never",
+    "package:win": "npm run build && electron-builder --win --publish never",
+    "package:dir": "npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.102",
@@ -32,7 +35,6 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.0",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/express": "^5.0.6",
@@ -42,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "electron": "44.8.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^4.0.0",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",

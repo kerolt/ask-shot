@@ -13,7 +13,7 @@ const CSP_DEV =
 
 function cspPlugin(): Plugin {
   return {
-    name: "snap-solver:csp",
+    name: "ask-shot:csp",
     transformIndexHtml: {
       order: "post",
       handler(html, ctx) {

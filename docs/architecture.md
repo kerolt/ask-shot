@@ -63,8 +63,13 @@ HTTP 局域网链路没有传输加密，不提供公网反向代理部署方案
 - electron-vite 构建主进程与 preload 到 `out/main`、`out/preload`，桌面窗口输出 `out/renderer`；手机页面由独立 Vite 配置生成到 `out/phone`。Tailwind v4 的类扫描通过 `src/ui/globals.css` 的 `@source` 显式声明。生成文件不进入版本库。
 - Electron 44.8.0 / React 19 / Vercel AI SDK 7 / Cropper.js 1.6.2。
 - `SNAP_DATA_DIR`：隔离数据目录，测试使用。
+- 应用名从 Snap-Solver 改为 AskShot 后，`src/main/user-data.ts` 在首次启动时把旧 userData 目录整体复制到新目录（先复制到 `AskShot.migrating` 再改名，旧目录保留）；用 `SNAP_DATA_DIR` 指定目录时不迁移。
 - `SNAP_LEGACY_DIR`：只读的旧配置目录，默认 `.snapsolver`。
 - `SNAP_PORT`：指定网关端口；显式端口被占用时显示启动错误。
 - API Key 可通过目录里的 `envKey` 对应环境变量提供，首次连接配置会读取它；之后以保存到本机的设置为准。
 
 不使用前端 CDN、外部字体、远程裁剪库或在线二维码服务。
+
+发布包由 electron-builder 生成（配置 `electron-builder.yml`）：`out/` 打进 asar，生产依赖按 `dependencies` 自动收集，macOS 出 dmg + zip、Windows 出 NSIS 安装包 + zip；流程见 `docs/releasing.md`。
+
+本项目衍生自 [Snap-Solver](https://github.com/Zippland/Snap-Solver)（Apache-2.0），上游版权、归属与修改说明见 `NOTICE`，第三方组件见 `THIRD_PARTY_NOTICES.md`。

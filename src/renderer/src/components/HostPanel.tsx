@@ -54,7 +54,7 @@ export function HostPanel({
           <ScanLine className="size-4.5" aria-hidden="true" />
         </span>
         <span className="text-sm font-semibold tracking-tight">
-          Snap-Solver
+          AskShot
         </span>
       </div>
 
@@ -150,7 +150,7 @@ export function HostPanel({
               : pending
                 ? "点击「检查截屏」，在系统弹窗里选择允许。"
                 : devMode
-                  ? "开发模式由 node_modules 里的 Electron 请求录屏：系统设置里要允许的是 Electron，不是 Snap-Solver。"
+                  ? "开发模式由 node_modules 里的 Electron 请求录屏：系统设置里要允许的是 Electron，不是 AskShot。"
                   : "在系统设置中允许 " +
                     (state?.appName || "这个应用") +
                     " 录屏，然后重启。"}

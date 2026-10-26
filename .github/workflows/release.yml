@@ -1,0 +1,114 @@
+name: Release
+
+# 打 v* 标签时用 electron-builder 构建 macOS 与 Windows 安装包并创建 GitHub Release；
+# 也可以在 Actions 页面手动触发，只构建产物并上传 artifact。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    # macos-latest 当前是 Apple Silicon runner，默认产出 arm64 的 dmg 与 zip。
+    # 需要 Intel 包时在打包命令后加 --x64（可与其他架构同时构建）。
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型与构建检查
+        run: npm run check
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 打包 macOS 安装包
+        run: npm run package:mac
+
+      - name: 列出产物
+        run: ls -lh build/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AskShot-mac
+          path: |
+            build/dist/*.dmg
+            build/dist/*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型与构建检查
+        run: npm run check
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 打包 Windows 安装包
+        run: npm run package:win
+
+      - name: 列出产物
+        shell: pwsh
+        run: Get-ChildItem build/dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AskShot-win
+          path: |
+            build/dist/*.exe
+            build/dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [macos, windows]
+    # 手动触发只产出 artifact，不创建 Release。
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: |
+            artifacts/*.dmg
+            artifacts/*.zip
+            artifacts/*.exe
+          body: |
+            macOS：下载 `.dmg`，把 AskShot 拖到「应用程序」；首次打开需右键 →「打开」（adhoc 签名、未公证）。也可以下载 `.zip` 解压后运行。
+            Windows：下载 `-setup.exe` 安装，或下载 `.zip` 解压后直接运行 `AskShot.exe`；SmartScreen 提示时点「更多信息」→「仍要运行」。
+            两个平台都没有开发者证书签名，安装限制与放行方式见仓库 `docs/releasing.md`。
+          generate_release_notes: true
+          draft: false

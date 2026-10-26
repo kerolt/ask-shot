@@ -17,6 +17,7 @@ import { createNative } from "./native.ts";
 import { addresses } from "./network.ts";
 import { ChatService } from "./chat/service.ts";
 import { HotkeyManager } from "./hotkeys.ts";
+import { migrateLegacyUserData } from "./user-data.ts";
 
 // src/main 与 out/main 同为两层深度；node --test 直接执行源码与 electron-vite
 // 产物（out/main/index.js）都能用同一条相对路径回到仓库/应用根目录。
@@ -46,9 +47,19 @@ function notifyWindow(payload: { text: string; error: boolean }): void {
   target.webContents.send("snap:hotkey", payload);
 }
 
-app.setName("Snap-Solver");
+app.setName("AskShot");
 if (process.env.SNAP_DATA_DIR)
   app.setPath("userData", path.resolve(process.env.SNAP_DATA_DIR));
+else
+  // 改名后 userData 目录从 Snap-Solver 变成 AskShot，首次启动复制旧数据，
+  // 避免密钥、快捷键、提示词与聊天记录看起来丢失。测试/隔离启动通过
+  // SNAP_DATA_DIR 指定目录，不做迁移。
+  migrateLegacyUserData({
+    appData: app.getPath("appData"),
+    currentName: "AskShot",
+    legacyName: "Snap-Solver",
+    log: (message) => console.log(message),
+  });
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -58,7 +69,7 @@ if (!app.requestSingleInstanceLock()) {
     .then(start)
     .catch((error: unknown) => {
       dialog.showErrorBox(
-        "无法启动 Snap-Solver",
+        "无法启动 AskShot",
         error instanceof Error ? error.message : String(error),
       );
       app.quit();
@@ -100,7 +111,7 @@ async function start(): Promise<void> {
   }
 
   // 屏幕录制授权面板里出现的是可执行文件所在的 .app：开发模式是
-  // node_modules 里的 Electron，而不是打包后的 Snap-Solver。
+  // node_modules 里的 Electron，而不是打包后的 AskShot。
   function appBundlePath(): string {
     const marker = ".app/";
     const index = process.execPath.indexOf(marker);
@@ -156,7 +167,7 @@ async function start(): Promise<void> {
   handle("snap:quit", () => app.quit());
 
   const mainWindow = new BrowserWindow({
-    title: "Snap-Solver",
+    title: "AskShot",
     width: 860,
     height: 740,
     minWidth: 780,
@@ -210,11 +221,11 @@ async function start(): Promise<void> {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: "Snap-Solver",
+        label: "AskShot",
         submenu: [
           { label: "显示连接窗口", click: () => showWindow() },
           { type: "separator" },
-          { role: "quit", label: "退出 Snap-Solver" },
+          { role: "quit", label: "退出 AskShot" },
         ],
       },
       { role: "editMenu", label: "编辑" },
@@ -264,10 +275,10 @@ async function start(): Promise<void> {
     });
     if (process.platform === "darwin") icon.setTemplateImage(true);
     tray = new Tray(icon);
-    tray.setToolTip("Snap-Solver · 手机连接服务");
+    tray.setToolTip("AskShot · 手机连接服务");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "打开 Snap-Solver", click: () => showWindow() },
+        { label: "打开 AskShot", click: () => showWindow() },
         { label: "退出", click: () => app.quit() },
       ]),
     );

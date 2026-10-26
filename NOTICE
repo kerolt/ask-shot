@@ -1,0 +1,39 @@
+AskShot
+Copyright 2026 AskShot contributors
+https://github.com/kerolt/ask-shot
+
+This product is a derivative work of Snap-Solver:
+
+  Snap-Solver
+  Copyright [2025] [Zippland]
+  https://github.com/Zippland/Snap-Solver
+  Licensed under the Apache License, Version 2.0.
+
+The original work and this derivative work are both distributed under the
+Apache License, Version 2.0. A copy of the license is included in the LICENSE
+file of this repository. The upstream copyright and attribution notices are
+retained there as required by section 4(c) of the license.
+
+Modifications made in this repository (AskShot), as required by section 4(b)
+of the license:
+
+- Renamed the project, repository directory and application to AskShot
+  (previously Snap-Solver): package name, Electron userData directory,
+  window titles, menus, tray labels, phone pages and macOS bundle identifier
+  (com.askshot.desktop).
+- Replaced the embedded Open WebUI 0.12.2 chat runtime and its Python 3.12 /
+  uv environment with an in-process chat layer in the Electron main process
+  (Vercel AI SDK streaming plus node:sqlite persistence). This project has no
+  Python runtime dependency.
+- Reduced the built-in model catalog to DeepSeek; other services are added by
+  the user as custom OpenAI-compatible endpoints.
+- Added user-defined prompt management and global screenshot shortcuts that
+  capture the screen and send the image with a bound prompt.
+- Reworked the desktop window and phone pages (layout, design tokens,
+  pairing flow, provider settings).
+- Added macOS and Windows packaging scripts and a GitHub Actions release
+  workflow. The packaged application ships LICENSE, NOTICE and
+  THIRD_PARTY_NOTICES.md.
+
+Source code changes are described in the README section "来源与开源协议".
+Third-party component licenses are listed in THIRD_PARTY_NOTICES.md.

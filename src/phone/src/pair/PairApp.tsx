@@ -77,7 +77,7 @@ export function PairApp() {
             <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 12h8m-4-4v8" />
           </svg>
         </span>
-        Snap-Solver
+        AskShot
       </a>
 
       <div
@@ -135,7 +135,7 @@ export function PairApp() {
       </p>
 
       <footer className="mt-auto pt-10 text-xs text-muted-foreground">
-        Snap-Solver <span aria-hidden="true">＋</span> Open WebUI
+        AskShot
       </footer>
     </main>
   );

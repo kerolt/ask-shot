@@ -1,4 +1,4 @@
-# Snap-Solver
+# AskShot
 
 电脑负责截屏，手机负责对话。
 
@@ -19,13 +19,19 @@ npm run dev
 
 `dev` 构建后以监视模式启动桌面 App（主进程改动自动重启，窗口改动热更新）。`npm start` 做一次完整构建后启动；`npm run build` 只生成产物到 `out/`。
 
-## 打包 macOS 应用
+## 打包
+
+安装包由 [electron-builder](electron-builder.yml) 生成，配置在 `electron-builder.yml`：
 
 ```sh
-npm run package:mac
+npm run package:mac   # macOS：dmg + zip
+npm run package:win   # Windows：NSIS 安装包 + zip
+npm run package:dir   # 只生成未压缩目录，便于本地检查
 ```
 
-产出 `build/dist/Snap-Solver-darwin-arm64/Snap-Solver.app`，可直接双击运行或拖到 `/Applications`。构建复用本机 Electron 缓存；缓存缺失时从 `node_modules/electron/dist` 生成。产物为 adhoc 签名，没有开发者证书与公证。第一次从访达启动时需要在系统设置的录屏权限里允许 `Snap-Solver`，然后重启 App。
+产物在 `build/dist/`：macOS 是 `AskShot-<version>-mac-<arch>.dmg` 与同名 `.zip`（打开 dmg 把 AskShot 拖到「应用程序」）；Windows 是 `AskShot-<version>-win-<arch>-setup.exe` 安装包与解压即用的 `.zip`。应用代码打进 asar；macOS 产物为 adhoc 签名、未公证，第一次从访达启动时需要在系统设置的录屏权限里允许 `AskShot`，然后重启 App。Windows 安装器会在开始菜单与桌面创建快捷方式，卸载时保留 `%APPDATA%/AskShot` 里的数据。
+
+打 `v*` tag 会触发 GitHub Actions，在 macOS 与 Windows runner 上分别打包并作为 Release 附件发布；流程、产物命名与签名说明见 [发布说明](docs/releasing.md)。安装包随包附带 `LICENSE`、`NOTICE` 与 `THIRD_PARTY_NOTICES.md`。
 
 ## 使用
 
@@ -55,7 +61,8 @@ npm run package:mac
 
 ## 数据与迁移
 
-- 密钥、连接配置、聊天与附件保存在 Electron 应用数据目录。macOS 通常为 `~/Library/Application Support/Snap-Solver/`，Windows 为 `%APPDATA%/Snap-Solver/`。
+- 密钥、连接配置、聊天与附件保存在 Electron 应用数据目录。macOS 通常为 `~/Library/Application Support/AskShot/`，Windows 为 `%APPDATA%/AskShot/`。
+- 应用从 Snap-Solver 改名后，首次启动会把旧目录（`~/Library/Application Support/Snap-Solver/`，Windows 为 `%APPDATA%/Snap-Solver/`）整目录复制到 `AskShot`；旧目录保留，方便回退旧版本。
 - 截屏只发生在主动点击或快捷键时；发送后，所选图片、文字及对话上下文会交给所选模型服务。
 - 旧 `.snapsolver/` 只读迁移密钥与中转地址，不删除原文件。旧版 Open WebUI 时期（v2.0 之前）的聊天记录不迁移。
 - 手机端最近使用的模型会同步到电脑，作为快捷键截图的默认模型。
@@ -89,4 +96,10 @@ npm run test:desktop
 | `resources/`     | 应用图标与打包静态资源                          |
 | `tests/`         | 单元测试与浏览器流程（模拟模型）                |
 
-本项目遵循仓库的 [MIT License](LICENSE)。第三方组件见 [第三方说明](THIRD_PARTY_NOTICES.md)。
+## 来源与开源协议
+
+AskShot 是 [Snap-Solver](https://github.com/Zippland/Snap-Solver)（作者 Zippland）的衍生项目，与上游同为 [Apache License 2.0](LICENSE)。按协议第 4 条分发时保留完整许可证文本、上游版权与归属声明（见 [NOTICE](NOTICE)），修改说明也记录在那里。允许商业使用、修改与再分发，但需保留版权与 NOTICE 声明；上游名称与商标不在授权范围内，本项目与上游不构成官方关联。
+
+与上游相比的主要改动：应用与仓库更名为 AskShot；聊天运行层改为 Electron 主进程内置实现（Vercel AI SDK + `node:sqlite`），移除 Open WebUI 与 Python / uv 依赖；新增自定义提示词与全局快捷键截图发送；重做桌面窗口与手机页面；补充 macOS / Windows 打包脚本与 GitHub Actions 发布流程。旧版 `.snapsolver/` 配置仍只读迁移。
+
+第三方组件见 [第三方说明](THIRD_PARTY_NOTICES.md)。
