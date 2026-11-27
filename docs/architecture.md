@@ -1,5 +1,7 @@
 # 运行架构
 
+> 迁移计划中：AskShot 正在从 Electron 迁到 Wails v3，新架构（`desktop/` + `web/` + 纯 Go core、日志与自诊断规范、五阶段施工计划）见 [wails-refactor.md](wails-refactor.md)。本文描述的是当前 Electron 实现的运行架构，迁移完成后需重写。
+
 ## 组件分工
 
 ```mermaid
