@@ -29,6 +29,13 @@
 | 配对 / 网关 | 10 项 Node 测试通过：授权、跨站阻断、产品路由裁剪、撤销、过期、限速、Unicode 输入、端口复用与冲突回退、自定义连接重排与校验 |
 | Windows 依赖 | Python 3.12 / x86_64 Windows、仅二进制包解析通过；跨平台依赖锁已生成 |
 
+## 2026-10-30 Windows 截屏取源回退
+
+- 背景：Windows 上截屏失败时只报「暂时无法读取屏幕」，看不出是取源失败还是空帧。`desktopCapturer` 的 `display_id` 在远程桌面、部分显卡驱动与旧系统上会是空串，原实现只按它匹配显示器，匹配不到就直接抛错。
+- 改动：新增 `src/main/screen-source.ts`，取源改为 `display_id` → 名称里的「Screen N」序号 → `getSources` 返回顺序三级回退；空帧时把缩略图尺寸减半重试一次；Windows 的失败文案补上锁屏 / 远程桌面 / HDR / `--disable-gpu` 的排查方向。
+- 验证：`npx tsc --noEmit`、`npm run check` 通过；`npm test` 28 项通过（新增 `tests/screen-source.test.ts` 3 项，覆盖三种匹配路径）。
+- 未验证：本机为 macOS，没有在真实 Windows 上跑过三级回退、减半重试与 HDR 场景；需 Windows 真机用「检查截屏」复核。
+
 ## 2026-10-26 2.0.0 启动崩溃与 2.0.1 修复
 
 - 现象：2.0.0 安装到 `/Applications/AskShot.app` 后启动即弹「A JavaScript error occurred in the main process」，`ERR_MODULE_NOT_FOUND: Cannot find package 'zod'`，导入位置是 asar 里的 `@ai-sdk/provider-utils`。
