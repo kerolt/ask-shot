@@ -1,0 +1,7 @@
+version: '3'
+
+tasks:
+  package:
+    summary: Package AskShot for the current host (Makefile owns the real flow)
+    cmds:
+      - '{{if eq OS "darwin"}}make package-mac{{else if eq OS "windows"}}make package-win{{else}}make package-dir{{end}}'

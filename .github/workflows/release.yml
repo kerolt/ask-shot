@@ -1,7 +1,5 @@
 name: Release
 
-# 打 v* 标签时用 electron-builder 构建 macOS 与 Windows 安装包并创建 GitHub Release；
-# 也可以在 Actions 页面手动触发，只构建产物并上传 artifact。
 on:
   push:
     tags:
@@ -17,35 +15,41 @@ concurrency:
 
 jobs:
   macos:
-    # macos-latest 当前是 Apple Silicon runner，默认产出 arm64 的 dmg 与 zip。
-    # 需要 Intel 包时在打包命令后加 --x64（可与其他架构同时构建）。
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: go.sum
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22.18"
           cache: npm
 
+      - name: 安装 wails3
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: 安装依赖
-        # replace-registry-host=always：即使 lockfile 里残留公司内网镜像地址，
-        # 也按 runner 配置的 registry 解析，避免 ENOTFOUND 与 npm 的误导性崩溃。
         run: npm ci --no-audit --no-fund --replace-registry-host=always
 
-      - name: 类型与构建检查
-        run: npm run check
+      - name: 静态检查
+        run: make check
 
-      - name: 单元测试
-        run: npm test
+      - name: Go 测试
+        run: make test
 
-      - name: 打包 macOS 安装包
-        run: npm run package:mac
+      - name: 打包 macOS（.app + dmg + zip）
+        run: make package-mac
 
-      - name: 打包产物启动检查
-        # 把 .app 复制到仓库外启动：住在 build/ 里会向上解析到仓库 node_modules，
-        # 漏打的依赖就测不出来（2.0.0 的 zod 就是这样漏过的）。
-        run: npm run test:packaged
+      - name: Doctor（无 GUI）
+        run: |
+          export SNAP_DATA_DIR="$(mktemp -d)"
+          env -u DEEPSEEK_API_KEY make doctor
 
       - name: 列出产物
         run: ls -lh build/dist
@@ -63,24 +67,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: go.sum
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22.18"
           cache: npm
 
+      - name: 安装 wails3
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: 安装依赖
-        # replace-registry-host=always：即使 lockfile 里残留公司内网镜像地址，
-        # 也按 runner 配置的 registry 解析，避免 ENOTFOUND 与 npm 的误导性崩溃。
         run: npm ci --no-audit --no-fund --replace-registry-host=always
 
-      - name: 类型与构建检查
-        run: npm run check
+      - name: 准备 NSIS
+        shell: pwsh
+        run: |
+          foreach ($path in @("C:\Program Files (x86)\NSIS", "C:\Program Files\NSIS")) {
+            if (Test-Path "$path\makensis.exe") {
+              echo $path >> $env:GITHUB_PATH
+              exit 0
+            }
+          }
+          choco install nsis -y --no-progress
+          echo "C:\Program Files (x86)\NSIS" >> $env:GITHUB_PATH
 
-      - name: 单元测试
-        run: npm test
+      - name: 静态检查（Windows 无 race 检测器依赖）
+        shell: bash
+        run: make check RACE=
 
-      - name: 打包 Windows 安装包
-        run: npm run package:win
+      - name: 打包 Windows（NSIS + zip）
+        shell: bash
+        run: make package-win
+
+      - name: Doctor（无 GUI）
+        shell: bash
+        run: |
+          export SNAP_DATA_DIR="$(mktemp -d)"
+          env -u DEEPSEEK_API_KEY make doctor
 
       - name: 列出产物
         shell: pwsh
@@ -90,13 +120,12 @@ jobs:
         with:
           name: AskShot-win
           path: |
-            build/dist/*.exe
+            build/dist/*-setup.exe
             build/dist/*.zip
           if-no-files-found: error
 
   release:
     needs: [macos, windows]
-    # 手动触发只产出 artifact，不创建 Release。
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -114,10 +143,10 @@ jobs:
           files: |
             artifacts/*.dmg
             artifacts/*.zip
-            artifacts/*.exe
-          body: |
-            macOS：下载 `.dmg`，把 AskShot 拖到「应用程序」；首次打开需右键 →「打开」（adhoc 签名、未公证）。也可以下载 `.zip` 解压后运行。
-            Windows：下载 `-setup.exe` 安装，或下载 `.zip` 解压后直接运行 `AskShot.exe`；SmartScreen 提示时点「更多信息」→「仍要运行」。
-            两个平台都没有开发者证书签名，安装限制与放行方式见仓库 `docs/releasing.md`。
+            artifacts/*-setup.exe
           generate_release_notes: true
           draft: false
+          body: |
+            macOS：下载 `.dmg`，把 AskShot 拖到「应用程序」；首次打开需右键 →「打开」。产物为 adhoc 签名、未公证，重新打包后系统会再次要求授予屏幕录制权限。
+            Windows：下载 `-setup.exe` 安装，或下载 `.zip` 解压后运行 `AskShot.exe`；SmartScreen 提示时点「更多信息」→「仍要运行」。
+            外置证书签名与公证未启用，配置方式见仓库 `docs/releasing.md`。

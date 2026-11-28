@@ -17,14 +17,12 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "scripts/**/*.ts",
-    "tests/**/*.ts",
-    "electron.vite.config.ts",
-    "vite.phone.config.ts",
-    "playwright.config.ts"
-  ],
-  "exclude": ["node_modules", "out", "build", ".runtime", ".test-data"]
+  "include": ["scripts/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "build",
+    ".runtime",
+    "desktop/dist",
+    "web/dist"
+  ]
 }

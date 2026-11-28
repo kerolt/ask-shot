@@ -1,0 +1,29 @@
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+    <dict>
+        <key>CFBundlePackageType</key>
+            <string>APPL</string>
+        <key>CFBundleName</key>
+            <string>AskShot</string>
+        <key>CFBundleDisplayName</key>
+            <string>AskShot</string>
+        <key>CFBundleExecutable</key>
+            <string>AskShot</string>
+        <key>CFBundleIdentifier</key>
+            <string>com.askshot.desktop</string>
+        <key>CFBundleVersion</key>
+            <string>2.0.1</string>
+        <key>CFBundleGetInfoString</key>
+            <string>Wails v3 desktop companion</string>
+        <key>CFBundleShortVersionString</key>
+            <string>2.0.1</string>
+        <key>CFBundleIconFile</key>
+            <string>icons</string>
+        <key>LSMinimumSystemVersion</key>
+            <string>12.0.0</string>
+        <key>NSHighResolutionCapable</key>
+            <string>true</string>
+        <key>NSHumanReadableCopyright</key>
+            <string>AskShot contributors</string>
+    </dict>
+</plist>

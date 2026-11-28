@@ -1,0 +1,37 @@
+# AskShot Wails v3 build metadata.
+version: '3'
+info:
+  companyName: "AskShot contributors"
+  productName: "AskShot"
+  productIdentifier: "com.askshot.desktop"
+  description: "电脑负责截屏，手机负责对话"
+  copyright: "AskShot contributors"
+  comments: "Wails v3 desktop companion"
+  version: "3.0.0"
+
+dev_mode:
+  root_path: .
+  log_level: info
+  executes:
+    - cmd: make frontend
+      type: once
+    - cmd: make bindings
+      type: blocking
+    - cmd: CGO_ENABLED=0 go run -tags purego .
+      type: primary
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - desktop/dist
+      - web/dist
+      - build
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+    watched_extension:
+      - "*.go"
+      - "*.ts"
+      - "*.tsx"
+    git_ignore: true

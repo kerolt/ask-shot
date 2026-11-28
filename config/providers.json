@@ -4,8 +4,6 @@
     {
       "id": "deepseek",
       "name": "DeepSeek",
-      "legacyKey": "DeepseekApiKey",
-      "envKey": "DEEPSEEK_API_KEY",
       "baseUrl": "https://api.deepseek.com/v1",
       "apiType": "chat",
       "models": ["deepseek-chat", "deepseek-reasoner"],

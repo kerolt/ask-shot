@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "2.0.1",
+		"product_version": "2.0.1"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "2.0.1",
+			"ProductVersion": "2.0.1",
+			"CompanyName": "AskShot contributors",
+			"FileDescription": "电脑负责截屏，手机负责对话",
+			"LegalCopyright": "AskShot contributors",
+			"ProductName": "AskShot",
+			"Comments": "Wails v3 desktop companion"
+		}
+	}
+}

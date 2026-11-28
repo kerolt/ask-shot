@@ -1,99 +1,25 @@
 # Dependencies
 node_modules/
-/.pnp
-.pnp.js
-yarn.lock
 .npm
 .yarn-integrity
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Testing & Coverage
-/coverage
-.nyc_output
-
-# Production & Build
-/build
-/dist
-/out
-.next/
-out/
-
-# Development & Environment
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-config.local.js
-config.dev.js
 
 # Logs
 logs/
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# IDEs and Editors
+# IDEs and editors
 /.idea/
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
 
-# Java
-*.class
-*.war
-*.ear
-*.jar
-target/
-
-# Gradle
-.gradle
-/build/
-
-# Maven
-target/
-pom.xml.tag
-pom.xml.releaseBackup
-pom.xml.versionsBackup
-pom.xml.next
-release.properties
-dependency-reduced-pom.xml
-
 # TypeScript
 *.tsbuildinfo
 
-# OS Generated Files
+# OS generated files
 .DS_Store
 .DS_Store?
 ._*
@@ -102,16 +28,13 @@ dependency-reduced-pom.xml
 ehthumbs.db
 Thumbs.db
 
-# Backup Files
+# Backup files
 *.bak
 *.swp
 *.swo
 *~
 
-# Optional REPL history
-.node_repl_history
-
-# Media & Large Files
+# Media & large files
 *.mp4
 *.tiff
 *.avi
@@ -120,29 +43,32 @@ Thumbs.db
 *.wmv
 *.tgz
 
-# Optional eslint cache
-.eslintcache
-
-# Project specific
-config/update_info.json
-config/api_keys.json
-config/api_base_urls.json
-.venv/
-venv/
-
-# uv
-.python-version
-
-# 运行期数据（密钥/中转/提示词/更新缓存）
-.snapsolver/
-
-# 本地覆盖与生成资源
+# 本地覆盖
 config/*.local.json
-static/vendor/
-test-results/
-playwright-report/
-.test-data/
-.runtime/
 
-# 构建产物（electron-vite / vite 生成）
-/out/
+# Build output. Wails build configuration is source-controlled.
+/build
+!/build/
+!/build/config.yml
+!/build/windows/
+!/build/windows/wails.exe.manifest
+/build/bin/
+/build/dist/
+/build/icon*
+/build/darwin/Info.dev.plist
+/dist
+
+# Windows resource objects and generated bootstrapper
+*.syso
+/build/windows/nsis/*.exe
+
+# Generated Wails bindings
+/desktop/src/generated/
+
+# Vite output used by go:embed
+/desktop/dist/*
+!/desktop/dist/
+!/desktop/dist/.gitkeep
+/web/dist/*
+!/web/dist/
+!/web/dist/.gitkeep

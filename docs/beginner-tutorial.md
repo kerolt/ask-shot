@@ -2,14 +2,15 @@
 
 ## 第一次启动
 
-安装 Node.js 22.18+ 后，在项目目录运行：
+安装 Go 1.27.3、Node.js 22.18+ 与 [wails3 v3.1.0](https://v3.wails.io/) 后，在项目目录运行：
 
 ```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 npm ci
-npm run dev
+make dev
 ```
 
-没有 Python 或其他外部运行时依赖；`dev` 会构建并启动桌面 App（之后随改动自动重启）。正式体验用 `npm start`。Windows 可在 PowerShell 运行相同命令。
+没有 Python 或其他外部运行时依赖；`make dev` 会构建桌面窗口与手机页面、生成 Wails bindings，然后以 `CGO_ENABLED=0 -tags purego` 启动 App（之后随改动自动重启）。只构建可执行文件用 `make build`，产物是 `build/bin/AskShot`；安装包用 `make package-mac` / `make package-win`，详见 [发布说明](releasing.md)。Windows 可在 Git Bash 或 PowerShell 中运行相同命令（`make` 需要 GNU make）。
 
 ## 配对手机
 
@@ -17,7 +18,7 @@ npm run dev
 
 无法扫描时，看电脑窗口左侧的“这台电脑”卡片：在手机浏览器打开显示的地址，再输入六位连接码。多个网卡时可切换局域网地址。公司或访客 Wi-Fi 可能隔离设备，可以改用个人热点；Windows 防火墙需要允许专用网络访问。
 
-macOS 需要在系统设置的“隐私与安全性 → 屏幕与系统音频录制”中允许开发态的 Electron，然后重启 App。手机使用时不需要屏幕录制权限。
+macOS 需要在系统设置的“隐私与安全性 → 屏幕与系统音频录制”中允许 **AskShot**，然后重启 App。adhoc 签名在重新打包后会变化，此时需要重新授权；手机使用时不需要屏幕录制权限。
 
 ## 添加模型
 
@@ -49,4 +50,4 @@ macOS 需要在系统设置的“隐私与安全性 → 屏幕与系统音频录
 
 手机之间共享这台电脑的聊天与设置。请只配对自己的设备，并仅在可信局域网使用。截图与聊天记录保存在电脑，发送的问题会按所选服务传到云端模型。
 
-旧版中转地址与密钥会自动导入。如果该中转仅支持厂商原生协议，需要在“模型与服务地址”里改成兼容的新接口地址：OpenAI 使用 Responses，其余内置服务使用 Chat Completions 兼容接口。
+如果自定义服务只支持厂商原生协议，请在“模型与服务地址”里选择兼容的接口地址：OpenAI 使用 Responses，其余服务使用 Chat Completions 兼容接口。

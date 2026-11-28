@@ -1,77 +1,93 @@
 # 运行架构
 
-> 迁移计划中：AskShot 正在从 Electron 迁到 Wails v3，新架构（`desktop/` + `web/` + 纯 Go core、日志与自诊断规范、五阶段施工计划）见 [wails-refactor.md](wails-refactor.md)。本文描述的是当前 Electron 实现的运行架构，迁移完成后需重写。
-
-## 组件分工
+AskShot 是 **Wails v3（单进程 Go + WebView）** 桌面应用：电脑负责截屏与模型调用，手机通过同一局域网的网页配对使用。
 
 ```mermaid
 flowchart LR
-  phone[手机网页 React] -->|配对 cookie / HTTP / SSE| gateway[Electron 局域网网关]
-  gateway -->|按需截屏| screen[系统屏幕 API]
-  gateway -->|进程内调用| chat[内置聊天层 src/main/chat]
-  chat -->|流式请求| model[所选模型服务]
-  chat --> data[电脑 SQLite / JSON 配置]
-  desktop[桌面窗口] -->|窄 IPC| gateway
+  phone[手机网页 web/dist] -->|配对 cookie / HTTP / SSE| gw[internal/gateway]
+  desktop[桌面窗口 desktop/] -->|Wails bindings| shell[internal/shell]
+  gw --> chat[internal/chat]
+  shell --> chat
+  shell --> cap[internal/capture]
+  chat --> cap
+  chat --> db[(userData SQLite / JSON)]
+  chat --> model[所选模型服务]
 ```
 
-选择 Electron，是因为跨 macOS / Windows 的屏幕获取、权限状态、全局快捷键、托盘与 Node 服务可以共用一个进程入口。聊天层内置在主进程：Vercel AI SDK 做 OpenAI 兼容流式转发（Chat Completions 与 Responses），`node:sqlite`（Node 内置）存对话与消息，模型连接以 JSON 保存在 userData。没有 Python、Docker 或外部聊天框架。
+## 进程与包边界
 
-桌面 Chromium renderer 只加载本地连接页面，启用 contextIsolation，禁用 Node integration 与窗口导航；preload 以 CJS 产物运行并只暴露固定 IPC 方法（`out/preload/index.cjs`）。窄 IPC 只接受本地窗口，不能用手机页面调用任意系统命令。模型请求由主进程聊天层发出。
+- 入口只有 `main.go`：`internal/config` → `internal/obs` → `internal/chat` → `internal/gateway` → `internal/shell`。`main.go` 不 import Wails。
+- `internal/shell` 是唯一 import `github.com/wailsapp/wails/v3` 的包；它负责应用/窗口/托盘/菜单、全局快捷键注册、剪贴板与桌面桥接。
+- 其余 core 包零框架依赖，`go test -race ./...` 可以脱离桌面运行：
+  - `internal/gateway`：局域网 HTTP/SSE 服务、配对与设备 cookie、暂停策略、手机静态页面与生产路由表。
+  - `internal/chat`：SQLite 会话与消息、provider/prompt 存储、OpenAI 兼容流式转发（Chat Completions 与 Responses）、进行中流的取消。
+  - `internal/capture`：macOS ScreenCaptureKit（purego，无 cgo）与 Windows GDI 截屏、缩放编码与自检。
+  - `internal/config`：userData 与端口解析。
+  - `internal/device`、`internal/hotkeys`、`internal/contracts`、`internal/msg`、`internal/obs`：配对存储、快捷键校验与持久化、桥接类型、状态文案、JSONL 日志与 doctor。
+- 手机页面由 `web/`（React + Vite）构建到 `web/dist` 并 `go:embed`，网关挂在 `/snap/assets`；桌面页面由 `desktop/` 构建到 `desktop/dist` 并 `go:embed`。发布包不含 Node 运行时。
 
 ## 请求边界
 
-- 公网模型连接只由聊天层持有；网关监听局域网，验证 Host、Origin、设备 cookie。
-- 二维码携带高熵短期凭证，放在 URL fragment 中；配对后移除 fragment，只保存 HttpOnly / SameSite=Strict cookie。
-- 服务器只持久化设备 token 的哈希；配对尝试限速，最多 8 台设备。
-- 撤销设备会销毁对应连接；暂停访问断开手机通道并让聊天 API 返回 423，**不中断已在生成的回答**（可由手机主动停止）。
-- 聊天流式接口为 POST `/api/chat`（SSE 响应）；只有响应未正常结束就关闭连接才视为手机中断并停止上游生成。
-- 网关优先复用持久化端口；冲突时重新分配。局域网地址变化后重新扫码。
+- 上游模型连接只由 `internal/chat` 发起；网关监听局域网，校验 Host、Origin 与设备 cookie。
+- 二维码携带高熵短期凭证，放在 URL fragment；配对后移除 fragment，只保存 HttpOnly / SameSite=Strict cookie（`snap_device`）。配对尝试限速，最多 8 台设备。
+- 服务器只持久化设备 token 的哈希；撤销设备会销毁对应连接。
+- 暂停访问断开手机通道，聊天 API 返回 423 与等待页，但**不中断已开始的生成**；停止生成由手机上的停止按钮触发。
+- 聊天流式接口为 `POST /api/chat`（SSE 响应）；只有响应未正常结束就关闭连接才视为手机中断，并停止上游生成。
+- 网关优先复用持久化端口，冲突时重新分配；局域网地址变化后重新扫码。
 
 HTTP 局域网链路没有传输加密，不提供公网反向代理部署方案。配对手机拥有同一个本地用户的聊天与管理权限，不是多租户系统。
 
-## 手机聊天页
+## 手机页面
 
-四个页面都是 React + Tailwind 应用，由 Vite 生成到 `out/phone`，网关在 `/snap/assets` 下提供静态资源：`/`（聊天）、`/snap/pair`（配对）、`/snap/models`（模型设置）、等待页（暂停 / 未就绪时返回）。
+四个页面（聊天 `/`、配对 `/snap/pair`、模型设置 `/snap/models`、等待页）都是 React + Tailwind 应用，构建到 `web/dist`，网关在 `/snap/assets` 下提供静态资源。
 
-聊天页通过 `/api/*` 与网关交互：模型列表（未配置密钥的禁用）、提示词列表、会话增删改查、流式对话（SSE，含 start / delta / done / error 帧）与停止。截图通过 `/snap/api/capture` 由电脑截屏后返回 data URL；框选在手机端用本地 Cropper.js 裁剪。附件按顺序编号，可预览、删除与清空，10 秒内可撤销；一次最多 `config/product-scope.json` 的 `maxImages`（12 张）。页面每 5 秒轮询状态与会话列表：暂停、断连、权限不足显示横幅并禁用截屏；电脑快捷键产生的新对话在空闲时自动打开、阅读中提示跳转；快捷键追加到当前对话的消息也会在同一轮询里刷新。当前打开的对话通过 `/api/current-conversation` 上报，快捷键截图追加到该对话；手机最近使用的模型同步到 `/api/settings`，作为快捷键截图的默认模型。
+聊天页通过 `/api/*` 与网关交互：模型列表（未配置密钥的禁用）、提示词列表、会话增删改查、流式对话（SSE，含 start / delta / done / error 帧）与停止。截图通过 `/snap/api/capture` 由电脑截屏后返回 data URL；框选在手机端用本地 Cropper.js 裁剪。附件按顺序编号，可预览、删除与清空，10 秒内可撤销；一次最多 `config/product-scope.json` 的 `maxImages`（12 张）。
+
+页面每 5 秒轮询状态与会话列表：暂停、断连、权限不足显示横幅并禁用截屏；电脑快捷键产生的新对话在空闲时自动打开、阅读中提示跳转；追加到当前对话的消息也在同一轮询里刷新。当前打开的对话通过 `/api/current-conversation` 上报，快捷键截图追加到该对话；手机最近使用的模型同步到 `/api/settings`，作为快捷键截图的默认模型。
 
 回答渲染使用 react-markdown + remark-math + KaTeX + highlight.js，全部本地打包，无 CDN。
 
-## 全局快捷键
+## 桌面窗口与桥接
 
-提示词分两层：`config/prompts.json` 是只读内置种子，自定义提示词存 userData 的 `prompts.json`（`src/main/chat/prompt-store.ts`，`custom-xxxxxxxx` 前缀，名称 60 / 说明 200 / 内容 8000 字符上限），启动时合并成一张表；删除被快捷键引用的提示词会被拒绝。桌面端录制快捷键经 `src/shared/accelerator.ts` 把物理按键转成 Electron accelerator（必须带修饰键）。左侧栏承载连接信息（浏览器地址、连接码、局域网地址选择）与截屏授权，主栏负责扫码、设备、提示词与快捷键。
+`desktop/` 是 React 应用，通过 `internal/shell` 生成的 Wails bindings 调用 `window.snap.*`（`desktop/src/bridge.ts`）。图片字节不经过桌面桥：截屏结果只传文本与错误布尔值。
 
-`src/main/hotkeys.ts` 通过 Electron `globalShortcut` 注册（macOS / Windows 通用），绑定保存在 userData 的 `hotkeys.json`，默认 `Ctrl+Alt+X → ACM_hard`、`Ctrl+Alt+V → pattern_reasoning`。按下即截屏并按绑定提示词发送到默认模型，问答**追加到手机当前打开的对话**（手机未打开任何对话时新建）；结果通过 IPC 事件在桌面窗口提示。注册冲突不阻塞其他快捷键，错误展示在窗口的快捷键列表里。
+桌面窗口承载：连接地址与六位连接码、局域网地址选择、配对二维码、已配对设备、截屏权限与「检查截屏」、提示词增删改、快捷键录制与绑定、暂停/预览/退出。窗口关闭后驻留菜单栏 / 托盘。
 
-## 模型目录与协议
+## 聊天与模型
 
-内置模型以 `厂商.型号` 作为内部 ID，自定义服务为 `custom-xxxxxxxx.型号`。协议由聊天层统一处理。内置目录只保留 DeepSeek 一家，其余模型一律通过自定义服务接入：
+- 会话与消息存在 userData `chat/chat.db`（SQLite，`modernc.org/sqlite`，无 cgo）。
+- 模型连接存在 userData `providers/providers.json`：内置 provider 的密钥与基础地址 + 用户自定义 OpenAI 兼容服务。自定义服务以 `custom-` 前缀 + 8 位随机十六进制值标识，按地址与模型名去重；移除服务同时清理其模型，聊天记录保留。
+- 保存连接时同步校验并落盘，避免多手机同时保存导致配置丢失；接口不返回密钥。
+- 内置目录只保留 DeepSeek（`deepseek-chat` / `deepseek-reasoner`，2026-10-25 核验，来源 [DeepSeek API Docs](https://api-docs.deepseek.com/)）。其余服务在手机「模型设置」页以自定义服务接入，可选 Chat Completions 或 Responses 协议。
+- 这是截图对话集成，没有承诺每家原生 API 的全部思考、工具、实时音视频能力；型号与账户权限以服务端为准。
+- 提示词分两层：`config/prompts.json` 是只读内置种子（9 条），自定义提示词存在 userData `prompts.json`（`custom-xxxxxxxx` 前缀，名称 60 / 说明 200 / 内容 8000 字符上限），启动时合并；删除被快捷键引用的提示词会被拒绝。
 
-| 服务     | 型号系列                     | 接口             |
-| -------- | ---------------------------- | ---------------- |
-| DeepSeek | DeepSeek Chat / DeepSeek Reasoner | Chat Completions |
+## 截屏与快捷键
 
-自定义服务在手机「模型设置」页填写：API 基础地址、可选密钥、接口协议（Chat Completions 或 Responses），以及每行一个的模型名；聊天层按 OpenAI 兼容协议转发，具体可用型号取决于服务端账户权限。
+- macOS 通过 purego 绑定 CoreGraphics 与 ScreenCaptureKit，物理像素来自 `CGDisplayModeGetPixelWidth/Height`；Windows 使用 GDI。编码后最长边 2560、JPEG 质量 92，单张 data URL 上限 12 MB。
+- 全局快捷键由 `internal/shell` 注册到 Wails 的 `GlobalShortcut`，绑定保存在 userData `hotkeys.json`；默认 `Ctrl+Alt+X → ACM 困难题`、`Ctrl+Alt+V → 图形推理`。
+- 按下快捷键即截屏，按绑定提示词发送到默认模型，问答追加到手机当前打开的对话（手机未打开任何对话时新建）。注册冲突不阻塞其他快捷键，错误展示在桌面窗口。
 
-这是截图对话集成，没有承诺每家原生 API 的全部思考、工具、实时音视频能力。模型有图像输入能力也不代表特定账户有访问权限。
+## 数据目录与环境变量
 
-核验日期为 2026-10-25，来源：[DeepSeek API Docs](https://api-docs.deepseek.com/)。精确 ID 以 `config/providers.json` 为准。
+userData 布局在 macOS 为 `~/Library/Application Support/AskShot/`，Windows 为 `%APPDATA%/AskShot/`：
 
-首次初始化从环境变量或旧 `.snapsolver/` 只读导入密钥与中转地址，写入迁移结果；已有保存不覆盖。模型连接修改为同步校验 + 落盘，避免多手机同时保存导致配置丢失。自定义服务以 `custom-` 前缀 + 8 位随机十六进制值标识，按地址与模型名去重；移除服务同时清理其模型，聊天记录保留。
+```
+chat/chat.db  providers/providers.json  prompts/prompts.json
+devices.json  network.json  settings.json  hotkeys.json  logs/
+```
 
-## 依赖与开发配置
-
-- TypeScript 源码使用 ES module，导入路径带 `.ts` / `.tsx` 后缀；Node 22.18+ 为 `npm test` 直接执行 `src/main/*.ts`，`npm run check` 运行 `tsc --noEmit`。
-- electron-vite 构建主进程与 preload 到 `out/main`、`out/preload`，桌面窗口输出 `out/renderer`；手机页面由独立 Vite 配置生成到 `out/phone`。Tailwind v4 的类扫描通过 `src/ui/globals.css` 的 `@source` 显式声明。生成文件不进入版本库。
-- Electron 44.8.0 / React 19 / Vercel AI SDK 7 / Cropper.js 1.6.2。
-- `SNAP_DATA_DIR`：隔离数据目录，测试使用。
-- 应用名从 Snap-Solver 改为 AskShot 后，`src/main/user-data.ts` 在首次启动时把旧 userData 目录整体复制到新目录（先复制到 `AskShot.migrating` 再改名，旧目录保留）；用 `SNAP_DATA_DIR` 指定目录时不迁移。
-- `SNAP_LEGACY_DIR`：只读的旧配置目录，默认 `.snapsolver`。
+- `SNAP_DATA_DIR`：指定隔离数据目录（测试与多实例）。
 - `SNAP_PORT`：指定网关端口；显式端口被占用时显示启动错误。
-- API Key 可通过目录里的 `envKey` 对应环境变量提供，首次连接配置会读取它；之后以保存到本机的设置为准。
+- 不读取其他环境变量，也不从旧版目录或旧配置文件导入任何数据。
 
-不使用前端 CDN、外部字体、远程裁剪库或在线二维码服务。
+## 校验与发布
 
-发布包由 electron-builder 生成（配置 `electron-builder.yml`）：`out/` 打进 asar，生产依赖按 `dependencies` 自动收集，macOS 出 dmg + zip、Windows 出 NSIS 安装包 + zip；流程见 `docs/releasing.md`。
+- `make check`：bindings + 两个前端的 `tsc` + 根 `tsc`（`scripts/`）+ `scripts/check.ts` + `go vet` + `go test -race`。
+- `make test`：`go test -race -count=1 ./...`，不复用测试缓存。
+- `make doctor`：无 GUI 的 11 项自检，源码态与打包态都可运行。
+- 打包由 `Makefile` + `scripts/release` + `build/` 负责；版本唯一来源是 `build/config.yml`。macOS 产出 `.app` + dmg + zip，Windows 产出 NSIS + zip，两者都带 `LICENSE` 与 `NOTICE`。详见 [releasing.md](releasing.md)。
 
-本项目衍生自 [Snap-Solver](https://github.com/Zippland/Snap-Solver)（Apache-2.0），上游版权、归属与修改说明见 `NOTICE`，第三方组件见 `THIRD_PARTY_NOTICES.md`。
+## 来源
+
+本项目衍生自 [Snap-Solver](https://github.com/Zippland/Snap-Solver)（Apache-2.0）。上游版权、归属与修改说明见 `NOTICE`。
