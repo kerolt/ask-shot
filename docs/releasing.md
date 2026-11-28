@@ -42,11 +42,11 @@ make package-win    # 只能在 Windows 主机运行
 流程：
 
 1. `make frontend vendor bindings` 生成两个 Vite 产物、cropper vendor 与 Wails bindings。
-2. `wails3 generate syso` 把 `build/windows/{icon.ico,wails.exe.manifest,info.json}` 编进 exe 资源，保留 **permonitorv2** DPI 感知与版本信息。
+2. `scripts/release wininfo` 把 `build/config.yml` 的版本写进 `build/bin/windows-info.json`；`wails3 generate syso` 用它和 `build/windows/{icon.ico,wails.exe.manifest}` 生成 exe 资源，保留 **permonitorv2** DPI 感知与版本信息。`build/windows/info.json` 只是 `0.0.0` 占位模板，`scripts/check.ts` 会守住这一点。
 3. `go build -ldflags "-H windowsgui -X main.version=<version>"` 生成无控制台窗口的 `build/bin/AskShot.exe`。
 4. `scripts/release stage` 生成 `build/dist/AskShot/`（exe + 两个许可证文件）。
 5. 复制 `build/bin/AskShot.exe` 为 `build/dist/AskShot-<version>-win-amd64.exe`，作为应用内更新资产。
-6. `wails3 generate webview2bootstrapper` 准备 WebView2 安装引导，`makensis` 生成安装器；安装器同时安装两个许可证文件。
+6. `wails3 generate webview2bootstrapper` 准备 WebView2 安装引导；`makensis -DINFO_PRODUCTVERSION=<version>` 生成安装器，使安装包文件名、记录版本与 `build/config.yml` 一致，并同时安装两个许可证文件。
 7. `scripts/release zip` 生成解压即用的 zip，`verify` 断言内容。
 
 安装器固定为**按用户安装**（`WAILS_INSTALL_SCOPE "user"`，`$LOCALAPPDATA\Programs\AskShot`）。这是应用内更新的前提：helper 以当前用户身份替换 `AskShot.exe`，装在 `Program Files` 下会因权限失败。

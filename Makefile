@@ -125,8 +125,11 @@ package-win:
 	@case "$(UNAME_S)" in MINGW*|MSYS*|CYGWIN*) ;; *) echo "make package-win requires Windows"; exit 2;; esac
 	$(MAKE) frontend vendor bindings
 	mkdir -p build/bin
+	# build/windows/info.json is a 0.0.0 placeholder; render the release
+	# version into a disposable copy so the exe and installer carry it.
+	$(GO) run ./scripts/release wininfo -version $(VERSION) -out build/bin/windows-info.json
 	cd build/windows && $(WAILS) generate syso -arch amd64 -icon icon.ico \
-		-manifest wails.exe.manifest -info info.json -out ../wails_windows_amd64.syso
+		-manifest wails.exe.manifest -info ../bin/windows-info.json -out ../wails_windows_amd64.syso
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -tags $(GO_TAGS) \
 		-ldflags "-H windowsgui $(VERSION_LDFLAG)" -o build/bin/AskShot.exe .
 	rm -f wails_windows_amd64.syso
@@ -137,6 +140,7 @@ package-win:
 	cp build/bin/AskShot.exe build/dist/AskShot-$(VERSION)-win-amd64.exe
 	$(WAILS) generate webview2bootstrapper -dir build/windows/nsis
 	cd build/windows/nsis && makensis \
+		-DINFO_PRODUCTVERSION=$(VERSION) \
 		-DARG_WAILS_AMD64_BINARY="$$(cygpath -w "$(CURDIR)/build/bin/AskShot.exe" 2>/dev/null || echo "$(CURDIR)/build/bin/AskShot.exe")" \
 		project.nsi
 	test -f build/dist/AskShot-$(VERSION)-win-amd64-setup.exe

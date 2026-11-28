@@ -98,6 +98,21 @@ const nsis = fs.readFileSync(path.join(ROOT, "build/windows/nsis/project.nsi"), 
 for (const name of ["LICENSE", "NOTICE"]) {
   if (!nsis.includes(name)) fail("NSIS 安装器未包含 " + name);
 }
+const winInfo = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "build/windows/info.json"), "utf8"),
+) as {
+  fixed?: { file_version?: string; product_version?: string };
+  info?: Record<string, { FileVersion?: string; ProductVersion?: string }>;
+};
+if (
+  winInfo.fixed?.file_version !== "0.0.0" ||
+  winInfo.fixed?.product_version !== "0.0.0" ||
+  Object.values(winInfo.info ?? {}).some(
+    (entry) =>
+      entry.FileVersion !== "0.0.0" || entry.ProductVersion !== "0.0.0",
+  )
+)
+  fail("build/windows/info.json 的版本必须是 0.0.0 占位，由 scripts/release wininfo 注入");
 
 // ---- 生产网关不含测试专用路由，也不保留测试服务器 ----
 for (const file of walk(path.join(ROOT, "internal/gateway"))) {
@@ -230,6 +245,7 @@ console.log(
         "module-path",
         "wails-version",
         "package-assets",
+        "windows-version-template",
         "licenses",
         "test-routes-isolated",
         "no-test-server",

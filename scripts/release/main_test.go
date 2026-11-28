@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -168,5 +169,34 @@ func TestWriteChecksumsSelectsUpdateArtifacts(t *testing.T) {
 func TestWriteChecksumsRejectsEmptyDirectory(t *testing.T) {
 	if _, err := writeChecksums(t.TempDir(), filepath.Join(t.TempDir(), "SHA256SUMS")); err == nil {
 		t.Fatal("writeChecksums accepted a directory without update artifacts")
+	}
+}
+
+func TestRenderWinInfoSubstitutesVersion(t *testing.T) {
+	template := filepath.Join(t.TempDir(), "info.json")
+	if err := os.WriteFile(template, []byte(`{
+		"fixed": {"file_version": "1.0.0", "product_version": "1.0.0"},
+		"info": {"0409": {"FileVersion": "1.0.0", "ProductVersion": "1.0.0"}}
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rendered, err := renderWinInfo(template, "3.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document map[string]any
+	if err := json.Unmarshal(rendered, &document); err != nil {
+		t.Fatal(err)
+	}
+	fixed := document["fixed"].(map[string]any)
+	if fixed["file_version"] != "3.0.0" || fixed["product_version"] != "3.0.0" {
+		t.Fatalf("fixed = %#v", fixed)
+	}
+	info := document["info"].(map[string]any)["0409"].(map[string]any)
+	if info["FileVersion"] != "3.0.0" || info["ProductVersion"] != "3.0.0" {
+		t.Fatalf("info = %#v", info)
+	}
+	if strings.Contains(string(rendered), "1.0.0") {
+		t.Fatalf("rendered info still has the placeholder version: %s", rendered)
 	}
 }

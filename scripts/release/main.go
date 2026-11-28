@@ -35,7 +35,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: release <stage|zip|verify|checksums> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: release <stage|zip|verify|checksums|wininfo> [flags]")
 		return 2
 	}
 	var err error
@@ -48,6 +48,8 @@ func run(args []string) int {
 		err = verifyCommand(args[1:])
 	case "checksums":
 		err = checksumCommand(args[1:])
+	case "wininfo":
+		err = winInfoCommand(args[1:])
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}
@@ -541,4 +543,65 @@ func fileSHA256(path string) ([sha256.Size]byte, error) {
 	}
 	copy(digest[:], hasher.Sum(nil))
 	return digest, nil
+}
+
+type winInfoOptions struct {
+	Template string
+	Out      string
+	Version  string
+}
+
+// winInfoCommand renders the Windows version resources from build/config.yml.
+// build/windows/info.json is only a placeholder: the NSIS installer and the
+// exe must carry the same version as the release tag.
+func winInfoCommand(args []string) error {
+	flags := flag.NewFlagSet("wininfo", flag.ContinueOnError)
+	opts := winInfoOptions{}
+	flags.StringVar(&opts.Template, "template", "build/windows/info.json", "Windows info.json template")
+	flags.StringVar(&opts.Out, "out", "build/bin/windows-info.json", "rendered info.json")
+	flags.StringVar(&opts.Version, "version", "", "product version (from build/config.yml)")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if opts.Version == "" {
+		return errors.New("-version is required")
+	}
+	rendered, err := renderWinInfo(opts.Template, opts.Version)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(opts.Out), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(opts.Out, rendered, 0o644); err != nil {
+		return err
+	}
+	fmt.Println(opts.Out)
+	return nil
+}
+
+func renderWinInfo(template, version string) ([]byte, error) {
+	data, err := os.ReadFile(template)
+	if err != nil {
+		return nil, err
+	}
+	var document map[string]any
+	if err := json.Unmarshal(data, &document); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", template, err)
+	}
+	if fixed, ok := document["fixed"].(map[string]any); ok {
+		fixed["file_version"] = version
+		fixed["product_version"] = version
+	}
+	if info, ok := document["info"].(map[string]any); ok {
+		for _, value := range info {
+			entry, ok := value.(map[string]any)
+			if !ok {
+				continue
+			}
+			entry["FileVersion"] = version
+			entry["ProductVersion"] = version
+		}
+	}
+	return json.MarshalIndent(document, "", "\t")
 }
