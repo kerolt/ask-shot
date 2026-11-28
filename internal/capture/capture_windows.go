@@ -9,6 +9,7 @@ import (
 	"image"
 	"strconv"
 	"strings"
+	"sync"
 	"unsafe"
 
 	"github.com/kerolt/ask-shot/internal/contracts"
@@ -154,17 +155,23 @@ func platformCapture(ctx context.Context, displayID string) (image.Image, error)
 
 // monitorCallback is allocated once because Windows.NewCallback slots are a
 // bounded, never-freed resource; creating one per enumeration would leak when
-// the phone polls status every five seconds.
-var monitorCallback = windows.NewCallback(enumMonitorProc)
+// the phone polls status every five seconds. The callback writes into this
+// package-level slice under monitorEnumMu instead of converting the LPARAM
+// back to a pointer, which go vet flags as a possible unsafe.Pointer misuse
+// on Windows.
+var (
+	monitorCallback   = windows.NewCallback(enumMonitorProc)
+	monitorEnumMu     sync.Mutex
+	monitorEnumResult []monitor
+)
 
-func enumMonitorProc(hMonitor, _ uintptr, _ uintptr, data uintptr) uintptr {
-	monitors := (*[]monitor)(unsafe.Pointer(data))
+func enumMonitorProc(hMonitor, _ uintptr, _ uintptr, _ uintptr) uintptr {
 	var info monitorInfoEx
 	info.CbSize = uint32(unsafe.Sizeof(info))
 	if result, _, _ := procGetMonitorInfoW.Call(hMonitor, uintptr(unsafe.Pointer(&info))); result == 0 {
 		return 1
 	}
-	*monitors = append(*monitors, monitor{
+	monitorEnumResult = append(monitorEnumResult, monitor{
 		ID:      windows.UTF16ToString(info.SzDevice[:]),
 		Width:   int(info.RcMonitor.Right - info.RcMonitor.Left),
 		Height:  int(info.RcMonitor.Bottom - info.RcMonitor.Top),
@@ -176,11 +183,13 @@ func enumMonitorProc(hMonitor, _ uintptr, _ uintptr, data uintptr) uintptr {
 }
 
 func enumerateMonitors() []monitor {
-	monitors := []monitor{}
-	if result, _, _ := procEnumDisplayMonitors.Call(0, 0, monitorCallback, uintptr(unsafe.Pointer(&monitors))); result == 0 {
+	monitorEnumMu.Lock()
+	defer monitorEnumMu.Unlock()
+	monitorEnumResult = monitorEnumResult[:0]
+	if result, _, _ := procEnumDisplayMonitors.Call(0, 0, monitorCallback, 0); result == 0 {
 		return nil
 	}
-	return monitors
+	return append([]monitor(nil), monitorEnumResult...)
 }
 
 func pickMonitor(monitors []monitor, displayID string) (monitor, error) {
