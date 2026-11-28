@@ -1,10 +1,21 @@
 SHELL := /bin/sh
 
+# GitHub's Windows runner starts make from cmd.exe, which cannot run the Unix
+# recipes below (mkdir -p, cp, rm, $(), ...). Point make at Git Bash so the
+# Windows job behaves like the macOS one.
+ifeq ($(OS),Windows_NT)
+GIT_BASH := $(shell cygpath -m -s /bin/bash)
+ifeq ($(strip $(GIT_BASH)),)
+GIT_BASH := C:/PROGRA~1/Git/bin/bash.exe
+endif
+SHELL := $(GIT_BASH)
+endif
+
 GO ?= go
 WAILS ?= wails3
-VITE ?= ./node_modules/.bin/vite
+VITE ?= $(NODE) node_modules/vite/bin/vite.js
 NODE ?= node
-TSC ?= ./node_modules/.bin/tsc
+TSC ?= $(NODE) node_modules/typescript/bin/tsc
 GO_TAGS ?= purego
 GOFLAGS ?=
 GO_LDFLAGS ?=
