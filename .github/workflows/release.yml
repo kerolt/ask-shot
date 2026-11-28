@@ -122,6 +122,7 @@ jobs:
           path: |
             build/dist/*-setup.exe
             build/dist/*.zip
+            build/dist/AskShot-*-win-amd64.exe
           if-no-files-found: error
 
   release:
@@ -129,11 +130,30 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验 tag 与版本
+        shell: bash
+        run: |
+          version="$(sed -n 's/^  version: "\([^"]*\)"/\1/p' build/config.yml | head -1)"
+          test -n "$version" || { echo "build/config.yml 缺少 info.version"; exit 1; }
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME 与 build/config.yml 的 $version 不一致";
+            exit 1;
+          }
+
       - name: 下载构建产物
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+
+      - name: 生成应用内更新校验文件
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum AskShot-*-mac-*.zip AskShot-*-win-amd64.exe > SHA256SUMS
+          cat SHA256SUMS
 
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
@@ -144,9 +164,13 @@ jobs:
             artifacts/*.dmg
             artifacts/*.zip
             artifacts/*-setup.exe
+            artifacts/AskShot-*-win-amd64.exe
+            artifacts/SHA256SUMS
           generate_release_notes: true
           draft: false
           body: |
             macOS：下载 `.dmg`，把 AskShot 拖到「应用程序」；首次打开需右键 →「打开」。产物为 adhoc 签名、未公证，重新打包后系统会再次要求授予屏幕录制权限。
-            Windows：下载 `-setup.exe` 安装，或下载 `.zip` 解压后运行 `AskShot.exe`；SmartScreen 提示时点「更多信息」→「仍要运行」。
+            Windows：下载 `-setup.exe` 安装（当前为按用户安装，不弹 UAC），或下载 `.zip` 解压后运行 `AskShot.exe`；SmartScreen 提示时点「更多信息」→「仍要运行」。
+            应用内更新：3.0.0 起可在「关于 AskShot」或托盘菜单里检查更新；macOS 更新后需要重新允许屏幕录制。2.0.x 用户需要手动安装 3.0.0。
+            `SHA256SUMS` 覆盖 macOS 更新 zip 与 Windows 裸 exe，可用于手工核对。
             外置证书签名与公证未启用，配置方式见仓库 `docs/releasing.md`。

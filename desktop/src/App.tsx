@@ -1,11 +1,12 @@
 import { Eye, LogOut, PauseCircle, PlayCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ConnectionState } from "./contracts.ts";
+import type { ConnectionState, UpdateState } from "./contracts.ts";
 import { DevicesSection, type DeviceRow } from "./components/DevicesSection.tsx";
 import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
 import { HotkeySection } from "./components/HotkeySection.tsx";
 import { PromptSection } from "./components/PromptSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
+import { UpdateDialog } from "./components/UpdateDialog.tsx";
 import { Button } from "./ui/components/button.tsx";
 
 
@@ -62,6 +63,9 @@ export function App() {
     text: string;
     error: boolean;
   } | null>(null);
+  const [update, setUpdate] = useState<UpdateState | null>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const updateRef = useRef<UpdateState | null>(null);
   const busy = useRef(false);
 
   const applyState = useCallback((next: ConnectionState) => {
@@ -134,6 +138,88 @@ export function App() {
     );
   }, []);
 
+  // The update snapshot has one source: the Go bridge pushes it on every
+  // updater event, and the initial read covers a window reload mid-flow.
+  useEffect(() => {
+    let stopped = false;
+    void window.snap
+      .updateState()
+      .then((next) => {
+        if (!stopped) setUpdate(next);
+      })
+      .catch(() => undefined);
+    const off = window.snap.onUpdateEvent((next) => {
+      if (!stopped) setUpdate(next);
+    });
+    return () => {
+      stopped = true;
+      off();
+    };
+  }, []);
+
+  const reportUpdateError = useCallback((error: unknown) => {
+    setNotice({ text: errorMessage(error), error: true, source: "action" });
+  }, []);
+
+  const checkUpdate = useCallback(async () => {
+    try {
+      setUpdate(await window.snap.checkUpdate());
+    } catch (error) {
+      reportUpdateError(error);
+    }
+  }, [reportUpdateError]);
+
+  const installUpdate = useCallback(async () => {
+    try {
+      setUpdate(await window.snap.installUpdate());
+    } catch (error) {
+      reportUpdateError(error);
+    }
+  }, [reportUpdateError]);
+
+  const restartUpdate = useCallback(async () => {
+    try {
+      await window.snap.restartUpdate();
+    } catch (error) {
+      reportUpdateError(error);
+    }
+  }, [reportUpdateError]);
+
+  const openReleasePage = useCallback(async () => {
+    try {
+      await window.snap.openReleasePage();
+    } catch (error) {
+      reportUpdateError(error);
+    }
+  }, [reportUpdateError]);
+
+  useEffect(() => {
+    updateRef.current = update;
+  }, [update]);
+
+  const closeUpdateDialog = useCallback(() => setUpdateOpen(false), []);
+
+  // 版本号与托盘共用这个入口：只有空闲/已是最新/失败时才顺手再查一次，
+  // 已经发现新版本或正在下载时不打断当前流程。
+  const openUpdateDialog = useCallback(
+    (check: boolean) => {
+      setUpdateOpen(true);
+      const current = updateRef.current;
+      const needsCheck =
+        !current ||
+        current.status === "idle" ||
+        current.status === "up-to-date" ||
+        current.status === "error";
+      if (check && needsCheck) void checkUpdate();
+    },
+    [checkUpdate],
+  );
+
+  useEffect(
+    () => window.snap.onUpdateOpen(() => openUpdateDialog(true)),
+    [openUpdateDialog],
+  );
+
   const devices: DeviceRow[] = (state?.devices ?? []).map((device) => ({
     id: device.id,
     name: device.name,
@@ -144,7 +230,9 @@ export function App() {
     <div className="flex h-screen overflow-hidden">
       <HostPanel
         state={state}
+        update={update}
         status={statusOf(state)}
+        onOpenUpdate={openUpdateDialog}
         testing={testing}
         onPermission={() => void run(() => window.snap.permission())}
         onCopyPath={() =>
@@ -287,6 +375,16 @@ export function App() {
           </div>
         </footer>
       </div>
+
+      <UpdateDialog
+        open={updateOpen}
+        update={update}
+        onClose={closeUpdateDialog}
+        onCheck={checkUpdate}
+        onInstall={installUpdate}
+        onRestart={restartUpdate}
+        onOpenRelease={openReleasePage}
+      />
     </div>
   );
 }

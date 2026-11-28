@@ -48,8 +48,25 @@ type StateResult struct {
 	Harness             string           `json:"harness"`
 	AppName             string           `json:"appName"`
 	AppPath             string           `json:"appPath"`
+	Version             string           `json:"version"`
 	Packaged            bool             `json:"packaged"`
 	BackgroundAvailable bool             `json:"backgroundAvailable"`
+}
+
+// UpdateState is the desktop-facing self-update snapshot. The status is one
+// of disabled, idle, checking, up-to-date, available, downloading, verifying,
+// installing, ready or error; desktop/src/contracts.ts mirrors the values.
+type UpdateState struct {
+	CurrentVersion string `json:"currentVersion"`
+	Status         string `json:"status"`
+	Version        string `json:"version"`
+	Notes          string `json:"notes"`
+	PublishedAt    int64  `json:"publishedAt"`
+	Progress       int    `json:"progress"`
+	Downloaded     int64  `json:"downloaded"`
+	Total          int64  `json:"total"`
+	Error          string `json:"error"`
+	CanUpdate      bool   `json:"canUpdate"`
 }
 
 // HotkeyEvent is pushed to the desktop window after a global shortcut fires.

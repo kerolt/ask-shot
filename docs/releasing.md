@@ -7,8 +7,9 @@ AskShot 是 **Wails v3（Go + WebView）** 应用，打包由根目录 `Makefile
 | macOS（当前架构） | `make package-mac` | `AskShot-<version>-mac-<arch>.dmg` / `.zip`，以及 `AskShot.app` |
 | Windows（x64） | `make package-win` | `AskShot-<version>-win-amd64-setup.exe` / `.zip`，以及解压目录 `AskShot/` |
 | 任意平台（本机检查） | `make package-dir` | 未压缩的 `AskShot.app` 或 `AskShot/` |
+| 应用内更新包 | 随 `package-mac` / `package-win` 产出 | macOS 的 `.zip`、Windows 裸 `AskShot-<version>-win-amd64.exe`，以及 `SHA256SUMS` |
 
-版本号只有一个权威来源：`build/config.yml` 的 `info.version`。Makefile 读取该值后传给 `scripts/release stage`，不要在其他文件里再写一份版本号。
+版本号只有一个权威来源：`build/config.yml` 的 `info.version`。Makefile 读取该值后传给 `scripts/release stage`，并用 `-ldflags "-X main.version=$(VERSION)"` 写进二进制；不要在 Go 代码里再写一份版本号。发布 tag 必须是 `v<version>`，`release.yml` 会校验两者一致。
 
 ## 前置条件
 
@@ -42,10 +43,13 @@ make package-win    # 只能在 Windows 主机运行
 
 1. `make frontend vendor bindings` 生成两个 Vite 产物、cropper vendor 与 Wails bindings。
 2. `wails3 generate syso` 把 `build/windows/{icon.ico,wails.exe.manifest,info.json}` 编进 exe 资源，保留 **permonitorv2** DPI 感知与版本信息。
-3. `go build -ldflags "-H windowsgui"` 生成无控制台窗口的 `build/bin/AskShot.exe`。
+3. `go build -ldflags "-H windowsgui -X main.version=<version>"` 生成无控制台窗口的 `build/bin/AskShot.exe`。
 4. `scripts/release stage` 生成 `build/dist/AskShot/`（exe + 两个许可证文件）。
-5. `wails3 generate webview2bootstrapper` 准备 WebView2 安装引导，`makensis` 生成安装器；安装器同时安装两个许可证文件。
-6. `scripts/release zip` 生成解压即用的 zip，`verify` 断言内容。
+5. 复制 `build/bin/AskShot.exe` 为 `build/dist/AskShot-<version>-win-amd64.exe`，作为应用内更新资产。
+6. `wails3 generate webview2bootstrapper` 准备 WebView2 安装引导，`makensis` 生成安装器；安装器同时安装两个许可证文件。
+7. `scripts/release zip` 生成解压即用的 zip，`verify` 断言内容。
+
+安装器固定为**按用户安装**（`WAILS_INSTALL_SCOPE "user"`，`$LOCALAPPDATA\Programs\AskShot`）。这是应用内更新的前提：helper 以当前用户身份替换 `AskShot.exe`，装在 `Program Files` 下会因权限失败。
 
 安装器产物命名由 `build/windows/nsis/project.nsi` 的 `OutFile` 决定：`AskShot-<version>-win-amd64-setup.exe`。
 
@@ -85,6 +89,23 @@ make doctor         # 源码态无 GUI 自检
 - 上传产物名带版本号与架构；`scripts/release verify` 在 CI 中已作为打包步骤的一部分执行。
 - 两个 job 都是 adhoc / 未签名产物。**每次重新打包都会改变 macOS 代码签名，系统会重新要求授予屏幕录制权限**；这是当前 TCC 的主要限制。
 
+## 应用内更新（3.0.0 起）
+
+实现位于 `internal/shell/update.go`，使用 Wails v3 自带的 `pkg/updater`：GitHub Releases 作为更新源，`WindowNone` + 桌面 React 卡片，不打开框架自带的英文更新窗口。
+
+- 托盘「检查更新…」与左栏底部的版本号都会打开更新弹窗，流程为 `Check` → `DownloadAndInstall` → 用户确认后 `Restart`。平时左栏底部只显示版本号，检测到新版本才出现「更新」胶囊。
+- 下载完成后先校验 `SHA256SUMS` 中的对应行，再暂存；点「重启并安装」后 helper 子进程等旧进程退出，替换 `.app` / `.exe` 并重新启动。替换失败会回滚并用旧版本启动，helper 日志在 `$TMPDIR/wails-update-<pid>.log`。
+- 更新源只读 GitHub 的 latest 非预发布 release；tag 必须是 `v<version>`，客户端按 semver 只升不降。
+- 更新包规则：
+  - macOS：`AskShot-<version>-mac-<arch>.zip`，zip 内只能有一个顶层 `AskShot.app`（现有 zip 已满足）。
+  - Windows：`AskShot-<version>-win-amd64.exe`，裸 exe；NSIS 安装器只用于首次安装。
+  - `SHA256SUMS`：`sha256sum` 格式，覆盖上面两个文件。`release.yml` 在发布 job 里统一生成；本地 `make checksums` 只列出当前 `build/dist` 里已有的更新包，可预演，但**不要**把它当作发布文件上传（单平台清单会让另一平台拒绝更新）。客户端 `verifiedProvider` 强制要求 digest，缺少条目会拒绝安装。
+- 发布顺序：改 `build/config.yml` → 本地 `make check` / `make package-mac`（或 `package-win`）→ 打 tag `v<version>` → CI 构建并生成 `SHA256SUMS` → GitHub Release。tag 与版本不一致时发布 job 直接失败。
+- macOS 的 adhoc 签名每次构建都会变，**每次应用内更新后都需要重新允许屏幕录制**；桌面权限卡片会重新出现。接入 Developer ID 且签名稳定后，这个限制才会消失，届时才适合考虑静默自动更新。
+- 已安装 2.x（Electron）的用户没有更新器，必须手动安装 3.0.0；应用内更新从第一个带 updater 的版本开始生效。
+- 回滚：客户端只接受更高版本，坏版本不能靠重新发旧版回滚；只能发一个更高版本修复，或把坏版本改为 prerelease（或删除）并让用户手动装回。
+- 手动兜底：更新弹窗里的「打开发布页」打开 `https://github.com/kerolt/ask-shot/releases/latest`，适用于当前平台没有更新包或安装目录不可写的情况。
+
 ## 接入 Developer ID 与公证
 
 当前工作流没有配置证书，以下为接入口径，落地时再启用：
@@ -112,4 +133,9 @@ make doctor         # 源码态无 GUI 自检
 | 授权后仍抓不到屏 | 重新打包后 adhoc 签名变化，需要在「隐私与安全性 → 屏幕与系统音频录制」重新允许 AskShot；详见 `docs/verification.md` |
 | Windows 提示缺少 WebView2 | 运行安装器内的 bootstrapper，或手动安装 Evergreen WebView2 Runtime |
 | `scripts/release verify` 报缺许可证 | `stage` 时 `-licenses .` 指向了错误目录，或打包前删除了 `LICENSE` / `NOTICE` |
+| 应用内更新提示「没有为当前平台提供更新包」 | 该 release 缺 macOS zip 或 Windows 裸 exe；确认资产命名包含 `-mac-<arch>.zip` / `-win-amd64.exe` |
+| 应用内更新校验失败 | `SHA256SUMS` 缺少对应文件名，或发布后重新上传过资产；重新生成校验文件并发新版本 |
+| 应用内更新提示「所在目录不可写」 | 当前用户对 `.app` / exe 所在目录没有写权限；把 AskShot 拖到「应用程序」，或用新版安装包覆盖安装 |
+| macOS 更新后截屏未授权 | adhoc 签名每次构建都会变；在「屏幕与系统音频录制」里重新允许 AskShot 并重启 |
+| Windows 更新提示无法替换 | 旧版装在 `Program Files`（machine scope）；用新版安装器覆盖安装一次，之后为按用户安装 |
 | 版本号不一致 | 只改 `build/config.yml` 的 `info.version`；Info.plist、NSIS、产物名都由它派生 |

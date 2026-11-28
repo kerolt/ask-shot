@@ -2,6 +2,36 @@
 
 更新日期：2026-11-28。AskShot 是 **Wails v3 + Go 单实现**：没有 Electron、没有旧数据迁移层、没有测试服务器与浏览器 E2E。验证面只有 Go 单测、`--doctor` 与人工启动。
 
+## 2026-11-28 应用内更新（手动检查 + 就地安装）
+
+### 实现
+
+- `internal/shell/update.go`：Wails v3 `pkg/updater` + GitHub Releases；`verifiedProvider` 强制要求 SHA-256 digest；`WindowNone` + `update` 事件驱动桌面卡片，不开框架自带的英文窗口。
+- `main.go`：`-X main.version` 注入产品版本；`--version` 输出；`run()` 首行调用 `shell.HandleUpdateHelper()`，helper 子进程在打开 SQLite、绑定网关端口之前完成换包。
+- 托盘「检查更新…」与左栏底部的版本号共用同一个更新弹窗：`Check` → `DownloadAndInstall` → `Restart`；平时只显示版本号，检测到新版本才出现「更新」胶囊。macOS 安装确认会明确提示更新后需要重新允许屏幕录制。
+- 发布：macOS zip（单顶层 `AskShot.app`）/ Windows 裸 exe / `SHA256SUMS`；`release.yml` 校验 tag 与 `build/config.yml` 一致；NSIS 改为 per-user 安装。
+
+### 本轮实际执行
+
+| 命令 | 结果 |
+| --- | --- |
+| `make check` | 通过：bindings、desktop/web/根 tsc、`scripts/check.ts`、`go vet`、`go test -race` |
+| `make test` | 通过：`go test -race -count=1 ./...` |
+| `make package-mac` | 通过：`.app`、dmg、zip；zip 内单顶层 `AskShot.app` |
+| `make checksums`（仅 macOS 产物） | 通过：zip 校验和 `a49b2688…`；发布用的双平台清单由 `release.yml` 生成 |
+| `build/dist/AskShot.app/Contents/MacOS/AskShot --version` | `3.0.0` |
+| `SNAP_DATA_DIR=<tmp> …/AskShot --doctor` | 10 pass + 1 warn（未配置模型），0 error |
+| 打包产物启动 | 日志 `update.ready version=3.0.0`；左栏底部只显示 `v3.0.0`，点版本号打开更新弹窗，截图 `docs/desktop.png` 与 `docs/desktop-update.png` |
+| `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags purego ./...` | 通过（交叉编译） |
+| `git diff --check` | 通过 |
+
+### 未验收
+
+- 当前最新 release 是 `v2.0.1`，没有 `v3.0.1`，所以「检查到新版本 → 下载 → 校验 → helper 换包 → 重启」完整链路没有实际执行；`Check` 的 GitHub 响应、`SHA256SUMS` 解析与 helper 换包目前只由 updater 框架测试与本仓库单测覆盖。
+- Windows 仅交叉编译；NSIS per-user 安装、裸 exe 就地替换与 SmartScreen 行为未在 Windows 真机执行。
+- macOS 更新后 TCC 的「更新 → 重启 → 未授权 → 重新允许」完整链路未执行；adhoc 签名变化导致重新授权是已知限制。
+- 2.0.x 手动升级到 3.0.0 未执行。
+
 ## 2026-11-28 移除 Go 测试服务器与浏览器 E2E
 
 ### 删除

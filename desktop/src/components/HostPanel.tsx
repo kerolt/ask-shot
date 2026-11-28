@@ -1,8 +1,8 @@
-import { Check, ScanLine, X } from "lucide-react";
+import { ArrowUp, Check, ScanLine, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, type BadgeVariant } from "../ui/components/badge.tsx";
 import { Button } from "../ui/components/button.tsx";
-import type { ConnectionState } from "../contracts.ts";
+import type { ConnectionState, UpdateState } from "../contracts.ts";
 
 // 无标题栏窗口：侧栏标题带即拖拽区；macOS 红绿灯下移到带内，左侧留白避让。
 const isDarwin = navigator.userAgent.includes("Macintosh");
@@ -14,7 +14,9 @@ export interface HostStatus {
 
 interface HostPanelProps {
   state: ConnectionState | null;
+  update: UpdateState | null;
   status: HostStatus;
+  onOpenUpdate: (check: boolean) => void;
   testing: boolean;
   onPermission: () => void;
   onTest: () => void;
@@ -25,9 +27,46 @@ interface HostPanelProps {
   onDismissCaptureNotice: () => void;
 }
 
+function versionLabel(version: string | undefined): string {
+  if (!version) return "";
+  if (version === "dev") return "开发版";
+  return "v" + version;
+}
+
+function updatePillLabel(update: UpdateState): string {
+  switch (update.status) {
+    case "downloading":
+      return "更新 " + update.progress + "%";
+    case "verifying":
+      return "校验中";
+    case "installing":
+      return "准备中";
+    case "ready":
+      return "重启更新";
+    default:
+      return "更新";
+  }
+}
+
+function updatePillTitle(update: UpdateState): string {
+  const version = update.version ? "v" + update.version : "";
+  switch (update.status) {
+    case "downloading":
+      return "正在下载 " + version;
+    case "ready":
+      return version + " 已就绪，重启后生效";
+    case "error":
+      return "更新 " + version + " 失败，点此查看";
+    default:
+      return "新版本 " + version;
+  }
+}
+
 export function HostPanel({
   state,
+  update,
   status,
+  onOpenUpdate,
   testing,
   onPermission,
   onTest,
@@ -42,6 +81,15 @@ export function HostPanel({
   const granted = state?.permission === "granted";
   const pending = state?.permission === "not-determined";
   const devMode = state ? !state.packaged : false;
+  const version = update?.currentVersion || state?.version || "";
+  const showUpdate = Boolean(update?.version) && update !== null && [
+    "available",
+    "downloading",
+    "verifying",
+    "installing",
+    "ready",
+    "error",
+  ].includes(update.status);
   return (
     <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
       <div
@@ -153,7 +201,7 @@ export function HostPanel({
                   ? "开发模式由临时编译的 Go 程序请求录屏：系统设置里要允许同名的 AskShot 或运行它的终端。"
                   : "在系统设置中允许 " +
                     (state?.appName || "这个应用") +
-                    " 录屏，然后重启。"}
+                    " 录屏，然后重启。刚更新过 AskShot 时也要重新允许一次。"}
           </p>
           {devMode && state?.platform === "darwin" && !granted && (
             <details className="mt-2 rounded-md bg-muted/60 px-2.5 py-2 text-xs text-muted-foreground">
@@ -245,13 +293,29 @@ export function HostPanel({
         </div>
       </div>
 
-      <div className="flex h-14 shrink-0 items-center gap-2 border-t border-border px-6 text-xs text-muted-foreground">
-        <span aria-hidden="true">↳</span>
-        <span id="background-note">
-          {state?.backgroundAvailable === false
-            ? "关闭窗口将退出 App"
-            : "关闭窗口后继续运行"}
-        </span>
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-6 text-xs text-muted-foreground">
+        <button
+          id="app-version"
+          type="button"
+          title="检查更新"
+          onClick={() => onOpenUpdate(true)}
+          className="rounded px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
+        >
+          {versionLabel(version)}
+        </button>
+        {showUpdate && update && (
+          <button
+            id="update-pill"
+            type="button"
+            title={updatePillTitle(update)}
+            aria-label={updatePillTitle(update)}
+            onClick={() => onOpenUpdate(false)}
+            className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+          >
+            <ArrowUp className="size-3.5" aria-hidden="true" />
+            {updatePillLabel(update)}
+          </button>
+        )}
       </div>
     </aside>
   );

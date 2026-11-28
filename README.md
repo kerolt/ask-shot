@@ -31,9 +31,9 @@ make package-mac   # macOS：AskShot.app + dmg + zip
 make package-win   # Windows：NSIS 安装包 + zip（只能在 Windows 主机）
 ```
 
-产物在 `build/dist/`。macOS 是 `AskShot-<version>-mac-<arch>.dmg` 与同名 `.zip`；Windows 是 `AskShot-<version>-win-amd64-setup.exe` 与 `.zip`。两个许可证文件会随 `.app` / 解压目录 / 安装器一起发布。macOS 产物为 adhoc 签名、未公证；第一次启动需要在系统设置的屏幕录制权限里允许 `AskShot`，重新打包会再次要求授权。流程、签名与 TCC 细节见 [发布说明](docs/releasing.md)。
+产物在 `build/dist/`。macOS 是 `AskShot-<version>-mac-<arch>.dmg` 与同名 `.zip`；Windows 是 `AskShot-<version>-win-amd64-setup.exe`、`.zip` 与裸 `AskShot-<version>-win-amd64.exe`。两个许可证文件会随 `.app` / 解压目录 / 安装器一起发布。macOS 产物为 adhoc 签名、未公证；第一次启动需要在系统设置的屏幕录制权限里允许 `AskShot`，重新打包或应用内更新后会再次要求授权。流程、签名与 TCC 细节见 [发布说明](docs/releasing.md)。
 
-打 `v*` tag 会触发 `.github/workflows/release.yml`，在 macOS 与 Windows runner 上分别构建并发布 Release 附件。
+打 `v<version>` tag（必须与 `build/config.yml` 的 `info.version` 一致）会触发 `.github/workflows/release.yml`，在 macOS 与 Windows runner 上分别构建并发布 Release 附件。macOS zip 与 Windows 裸 exe 同时是应用内更新资产，发布 job 会生成 `SHA256SUMS`；3.0.0 起可在托盘「检查更新…」或左下角版本号里打开更新弹窗；检测到新版本时版本号旁会出现「更新」胶囊。
 
 ## 使用
 

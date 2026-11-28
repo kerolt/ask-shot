@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,5 +118,55 @@ func TestRenderPlistSubstitutesVersion(t *testing.T) {
 	}
 	if !strings.Contains(rendered, "9.9.9") || strings.Contains(rendered, "1.0.0") {
 		t.Fatalf("rendered plist = %s", rendered)
+	}
+}
+
+func TestWriteChecksumsSelectsUpdateArtifacts(t *testing.T) {
+	directory := t.TempDir()
+	artifacts := []string{
+		"AskShot-9.9.9-mac-arm64.zip",
+		"AskShot-9.9.9-win-amd64.exe",
+	}
+	ignored := []string{
+		"AskShot-9.9.9-mac-arm64.dmg",
+		"AskShot-9.9.9-win-amd64-setup.exe",
+		"AskShot-9.9.9-win-amd64.zip",
+		"notes.txt",
+	}
+	for _, name := range append(append([]string{}, artifacts...), ignored...) {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(directory, "SHA256SUMS")
+	count, err := writeChecksums(directory, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != len(artifacts) {
+		t.Fatalf("count = %d, want %d", count, len(artifacts))
+	}
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listing := string(data)
+	for _, name := range artifacts {
+		digest := sha256.Sum256([]byte(name))
+		line := fmt.Sprintf("%x  %s", digest, name)
+		if !strings.Contains(listing, line) {
+			t.Fatalf("SHA256SUMS missing %q:\n%s", line, listing)
+		}
+	}
+	for _, name := range ignored {
+		if strings.Contains(listing, name) {
+			t.Fatalf("SHA256SUMS unexpectedly lists %s:\n%s", name, listing)
+		}
+	}
+}
+
+func TestWriteChecksumsRejectsEmptyDirectory(t *testing.T) {
+	if _, err := writeChecksums(t.TempDir(), filepath.Join(t.TempDir(), "SHA256SUMS")); err == nil {
+		t.Fatal("writeChecksums accepted a directory without update artifacts")
 	}
 }

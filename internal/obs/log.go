@@ -26,7 +26,11 @@ type Logger struct {
 	started time.Time
 }
 
-func Init(directory string) (*Logger, error) {
+// Init keeps the test-facing signature; versioned builds use InitVersion so
+// the startup record matches the binary instead of a second hard-coded value.
+func Init(directory string) (*Logger, error) { return InitVersion(directory, "dev") }
+
+func InitVersion(directory, version string) (*Logger, error) {
 	if err := os.MkdirAll(filepath.Join(directory, "logs"), 0o700); err != nil {
 		return nil, err
 	}
@@ -37,7 +41,7 @@ func Init(directory string) (*Logger, error) {
 	}
 	logger := &Logger{file: file, output: os.Stderr, started: time.Now()}
 	logger.Info("app", "app.start", "AskShot starting", map[string]any{
-		"version":  "2.0.1-wails-p3",
+		"version":  version,
 		"os":       runtime.GOOS,
 		"arch":     runtime.GOARCH,
 		"purego":   true,

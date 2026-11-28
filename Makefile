@@ -12,6 +12,7 @@ RACE ?= -race
 
 UNAME_S := $(shell uname -s)
 VERSION := $(shell sed -n 's/^  version: "\([^"]*\)"/\1/p' build/config.yml | head -1)
+VERSION_LDFLAG := -X main.version=$(VERSION)
 
 ifeq ($(strip $(VERSION)),)
 $(error build/config.yml 缺少 info.version)
@@ -35,7 +36,7 @@ GO_OUTPUT := build/bin/AskShot
 endif
 
 .PHONY: dev build check test doctor package package-dir package-mac package-win clean \
-	frontend vendor bindings go-test go-build
+	frontend vendor bindings go-test go-build checksums
 
 frontend:
 	mkdir -p desktop/dist web/dist
@@ -73,7 +74,7 @@ build: frontend vendor bindings go-test go-build
 
 go-build:
 	mkdir -p build/bin
-	CGO_ENABLED=0 $(GO) build $(GOFLAGS) -tags $(GO_TAGS) $(if $(strip $(GO_LDFLAGS)),-ldflags "$(GO_LDFLAGS)") -o $(GO_OUTPUT) .
+	CGO_ENABLED=0 $(GO) build $(GOFLAGS) -tags $(GO_TAGS) -ldflags "$(VERSION_LDFLAG) $(GO_LDFLAGS)" -o $(GO_OUTPUT) .
 
 dev:
 	WAILS_PUREGO=1 $(WAILS) dev -config ./build/config.yml -tags $(GO_TAGS)
@@ -103,6 +104,7 @@ package-mac:
 		--volume-icon build/darwin/icons.icns \
 		--file-icon build/darwin/icons.icns
 	mv build/dist/AskShot.dmg build/dist/AskShot-$(VERSION)-mac-$(STAGE_ARCH).dmg
+	# The zip (single top-level AskShot.app) is also the in-app update artifact.
 	$(GO) run ./scripts/release zip -src build/dist/AskShot.app \
 		-out build/dist/AskShot-$(VERSION)-mac-$(STAGE_ARCH).zip
 	$(GO) run ./scripts/release verify -path build/dist/AskShot.app \
@@ -115,10 +117,13 @@ package-win:
 	cd build/windows && $(WAILS) generate syso -arch amd64 -icon icon.ico \
 		-manifest wails.exe.manifest -info info.json -out ../wails_windows_amd64.syso
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -tags $(GO_TAGS) \
-		-ldflags "-H windowsgui" -o build/bin/AskShot.exe .
+		-ldflags "-H windowsgui $(VERSION_LDFLAG)" -o build/bin/AskShot.exe .
 	rm -f wails_windows_amd64.syso
 	$(GO) run ./scripts/release stage -os windows -arch amd64 \
 		-out build/dist -binary build/bin/AskShot.exe -version $(VERSION) -licenses .
+	# The bare exe is the in-app update artifact; the NSIS installer is only
+	# for first installs. The updater swaps this file in place.
+	cp build/bin/AskShot.exe build/dist/AskShot-$(VERSION)-win-amd64.exe
 	$(WAILS) generate webview2bootstrapper -dir build/windows/nsis
 	cd build/windows/nsis && makensis \
 		-DARG_WAILS_AMD64_BINARY="$$(cygpath -w "$(CURDIR)/build/bin/AskShot.exe" 2>/dev/null || echo "$(CURDIR)/build/bin/AskShot.exe")" \
@@ -128,6 +133,12 @@ package-win:
 		-out build/dist/AskShot-$(VERSION)-win-amd64.zip
 	$(GO) run ./scripts/release verify -path build/dist/AskShot \
 		-zip build/dist/AskShot-$(VERSION)-win-amd64.zip
+
+# SHA256SUMS lists the in-app update artifacts present in build/dist. Collect
+# both platforms there first; CI publishes the authoritative file from the
+# release job, so do not upload a single-platform listing.
+checksums:
+	$(GO) run ./scripts/release checksums -dir build/dist -out build/dist/SHA256SUMS
 
 clean:
 	rm -rf build/bin build/dist desktop/dist web/dist

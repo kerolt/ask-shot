@@ -17,7 +17,8 @@ flowchart LR
 ## 进程与包边界
 
 - 入口只有 `main.go`：`internal/config` → `internal/obs` → `internal/chat` → `internal/gateway` → `internal/shell`。`main.go` 不 import Wails。
-- `internal/shell` 是唯一 import `github.com/wailsapp/wails/v3` 的包；它负责应用/窗口/托盘/菜单、全局快捷键注册、剪贴板与桌面桥接。
+- `internal/shell` 是唯一 import `github.com/wailsapp/wails/v3` 的包；它负责应用/窗口/托盘/菜单、全局快捷键注册、剪贴板、桌面桥接与应用内更新（Wails `pkg/updater`）。
+- `main.go` 在读取配置前调用 `shell.HandleUpdateHelper()`：更新 helper 子进程必须在打开 SQLite、绑定网关端口之前完成换包，否则会因端口占用提前退出。
 - 其余 core 包零框架依赖，`go test -race ./...` 可以脱离桌面运行：
   - `internal/gateway`：局域网 HTTP/SSE 服务、配对与设备 cookie、暂停策略、手机静态页面与生产路由表。
   - `internal/chat`：SQLite 会话与消息、provider/prompt 存储、OpenAI 兼容流式转发（Chat Completions 与 Responses）、进行中流的取消。
@@ -86,7 +87,7 @@ devices.json  network.json  settings.json  hotkeys.json  logs/
 - `make check`：bindings + 两个前端的 `tsc` + 根 `tsc`（`scripts/`）+ `scripts/check.ts` + `go vet` + `go test -race`。
 - `make test`：`go test -race -count=1 ./...`，不复用测试缓存。
 - `make doctor`：无 GUI 的 11 项自检，源码态与打包态都可运行。
-- 打包由 `Makefile` + `scripts/release` + `build/` 负责；版本唯一来源是 `build/config.yml`。macOS 产出 `.app` + dmg + zip，Windows 产出 NSIS + zip，两者都带 `LICENSE` 与 `NOTICE`。详见 [releasing.md](releasing.md)。
+- 打包由 `Makefile` + `scripts/release` + `build/` 负责；版本唯一来源是 `build/config.yml`，构建时通过 `-X main.version` 注入。macOS 产出 `.app` + dmg + zip，Windows 产出 NSIS + zip + 裸 exe，两者都带 `LICENSE` 与 `NOTICE`；macOS zip 与 Windows 裸 exe 同时是应用内更新资产，`SHA256SUMS` 覆盖这两个文件。详见 [releasing.md](releasing.md)。
 
 ## 来源
 

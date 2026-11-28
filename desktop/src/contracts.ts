@@ -41,8 +41,35 @@ export interface ConnectionState {
   harness: string;
   appName: string;
   appPath: string;
+  version: string;
   packaged: boolean;
   backgroundAvailable: boolean;
+}
+
+export type UpdateStatus =
+  | "disabled"
+  | "idle"
+  | "checking"
+  | "up-to-date"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "installing"
+  | "ready"
+  | "error";
+
+// UpdateState mirrors Go contracts.UpdateState.
+export interface UpdateState {
+  currentVersion: string;
+  status: UpdateStatus;
+  version: string;
+  notes: string;
+  publishedAt: number;
+  progress: number;
+  downloaded: number;
+  total: number;
+  error: string;
+  canUpdate: boolean;
 }
 
 export interface PromptInfo {
@@ -123,4 +150,11 @@ export interface SnapBridge {
   deletePrompt(id: string): Promise<PromptDetail[]>;
   log(entry: LogEntry): Promise<void>;
   onHotkeyEvent(callback: (state: HotkeyEvent) => void): () => void;
+  updateState(): Promise<UpdateState>;
+  checkUpdate(): Promise<UpdateState>;
+  installUpdate(): Promise<UpdateState>;
+  restartUpdate(): Promise<void>;
+  openReleasePage(): Promise<void>;
+  onUpdateEvent(callback: (state: UpdateState) => void): () => void;
+  onUpdateOpen(callback: () => void): () => void;
 }

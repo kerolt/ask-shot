@@ -5,6 +5,7 @@ package main
 
 import (
 	"archive/zip"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 )
 
@@ -33,7 +35,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: release <stage|zip|verify> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: release <stage|zip|verify|checksums> [flags]")
 		return 2
 	}
 	var err error
@@ -44,6 +46,8 @@ func run(args []string) int {
 		err = zipCommand(args[1:])
 	case "verify":
 		err = verifyCommand(args[1:])
+	case "checksums":
+		err = checksumCommand(args[1:])
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}
@@ -447,4 +451,94 @@ func plistVersion(file string) (string, error) {
 		return "", fmt.Errorf("%s has no CFBundleVersion", file)
 	}
 	return strings.TrimSpace(string(match[1])), nil
+}
+
+type checksumOptions struct {
+	Dir string
+	Out string
+}
+
+func checksumCommand(args []string) error {
+	flags := flag.NewFlagSet("checksums", flag.ContinueOnError)
+	opts := checksumOptions{}
+	flags.StringVar(&opts.Dir, "dir", "build/dist", "directory holding update artifacts")
+	flags.StringVar(&opts.Out, "out", "", "output file (default <dir>/SHA256SUMS)")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if opts.Out == "" {
+		opts.Out = filepath.Join(opts.Dir, "SHA256SUMS")
+	}
+	count, err := writeChecksums(opts.Dir, opts.Out)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("wrote %s (%d artifacts)\n", opts.Out, count)
+	return nil
+}
+
+// writeChecksums lists the two in-app update artifacts (macOS app zip and the
+// bare Windows exe) in sha256sum format. The Wails GitHub provider looks up
+// the downloaded asset by base name in this file and skips verification when
+// no line matches, so a missing entry must fail the release instead.
+func writeChecksums(directory, target string) (int, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return 0, err
+	}
+	names := []string{}
+	for _, entry := range entries {
+		if entry.IsDir() || !isUpdateArtifact(entry.Name()) {
+			continue
+		}
+		names = append(names, entry.Name())
+	}
+	if len(names) == 0 {
+		return 0, fmt.Errorf("%s holds no update artifacts", directory)
+	}
+	sort.Strings(names)
+	var listing strings.Builder
+	for _, name := range names {
+		digest, err := fileSHA256(filepath.Join(directory, name))
+		if err != nil {
+			return 0, err
+		}
+		fmt.Fprintf(&listing, "%x  %s\n", digest, name)
+	}
+	if err := os.WriteFile(target, []byte(listing.String()), 0o644); err != nil {
+		return 0, err
+	}
+	return len(names), nil
+}
+
+func isUpdateArtifact(name string) bool {
+	lower := strings.ToLower(name)
+	if !strings.HasPrefix(lower, strings.ToLower(productName)+"-") {
+		return false
+	}
+	if strings.Contains(lower, "-setup") || strings.Contains(lower, "-installer") {
+		return false
+	}
+	if strings.HasSuffix(lower, ".zip") && strings.Contains(lower, "-mac-") {
+		return true
+	}
+	if strings.HasSuffix(lower, ".exe") && strings.Contains(lower, "-win-") {
+		return true
+	}
+	return false
+}
+
+func fileSHA256(path string) ([sha256.Size]byte, error) {
+	var digest [sha256.Size]byte
+	file, err := os.Open(path)
+	if err != nil {
+		return digest, err
+	}
+	defer file.Close()
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, file); err != nil {
+		return digest, err
+	}
+	copy(digest[:], hasher.Sum(nil))
+	return digest, nil
 }

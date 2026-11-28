@@ -113,6 +113,45 @@ func (b *BusinessBridge) Quit() error {
 	return nil
 }
 
+// UpdateState returns the current self-update snapshot without touching the
+// network.
+func (b *BusinessBridge) UpdateState() (contracts.UpdateState, error) {
+	if b.owner == nil {
+		return contracts.UpdateState{}, errors.New("应用尚未启动")
+	}
+	return b.owner.updateState(), nil
+}
+
+// CheckUpdate asks the release source for a newer version.
+func (b *BusinessBridge) CheckUpdate() (contracts.UpdateState, error) {
+	if b.owner == nil {
+		return contracts.UpdateState{}, errors.New("应用尚未启动")
+	}
+	return b.owner.checkUpdate(), nil
+}
+
+// InstallUpdate downloads, verifies and stages the pending release.
+func (b *BusinessBridge) InstallUpdate() (contracts.UpdateState, error) {
+	if b.owner == nil {
+		return contracts.UpdateState{}, errors.New("应用尚未启动")
+	}
+	return b.owner.installUpdate(), nil
+}
+
+// RestartUpdate swaps in the staged release and relaunches AskShot.
+func (b *BusinessBridge) RestartUpdate() error {
+	if b.owner == nil {
+		return errors.New("应用尚未启动")
+	}
+	return b.owner.restartUpdate()
+}
+
+// OpenReleasePage is the manual fallback when this platform has no update
+// asset or the user prefers the download page.
+func (b *BusinessBridge) OpenReleasePage() error {
+	return openExternal("https://github.com/" + updateRepository + "/releases/latest")
+}
+
 // Hotkeys returns bindings, registration errors and bindable prompts.
 func (b *BusinessBridge) Hotkeys() (contracts.HotkeyState, error) {
 	if b.hotkeys == nil {

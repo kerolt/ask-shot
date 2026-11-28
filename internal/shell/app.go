@@ -7,6 +7,8 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/kerolt/ask-shot/internal/capture"
@@ -18,6 +20,7 @@ import (
 	"github.com/kerolt/ask-shot/internal/obs"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 // Options assembles the framework layer. Core packages are injected so main.go
@@ -30,6 +33,9 @@ type Options struct {
 	Capture *capture.Capturer
 	Assets  fs.FS
 	Logger  *obs.Logger
+	// Version is the product version from build/config.yml, injected at build
+	// time. Development builds report "dev" and do not check for updates.
+	Version string
 	// Doctor runs the shared self-check. main.go builds it so the same result
 	// feeds startup logging, the diagnostic bridge and --doctor.
 	Doctor func() obs.DoctorReport
@@ -45,9 +51,16 @@ type App struct {
 	hotkeys        *hotkeys.Manager
 	capture        *capture.Capturer
 	logger         *obs.Logger
-	quitting       bool
+	version        string
+	quitting       atomic.Bool
 	shutdownReason string
 	ctx            context.Context
+
+	updateMu       sync.Mutex
+	updateStatus   string
+	updateRelease  *updater.Release
+	updateProgress updater.Progress
+	updateError    string
 }
 
 // NewApp creates the Wails application, the stable business bridge and the
@@ -55,11 +68,13 @@ type App struct {
 // here so main.go never touches the Wails API.
 func NewApp(options Options) *App {
 	runtimeApp := &App{
-		gateway: options.Gateway,
-		chat:    options.Chat,
-		hotkeys: options.Hotkeys,
-		capture: options.Capture,
-		logger:  options.Logger,
+		gateway:      options.Gateway,
+		chat:         options.Chat,
+		hotkeys:      options.Hotkeys,
+		capture:      options.Capture,
+		logger:       options.Logger,
+		version:      options.Version,
+		updateStatus: updateStatusDisabled,
 	}
 	business := NewBusinessBridge(options.Gateway, options.Chat, options.Hotkeys, options.Capture, options.Logger)
 	business.owner = runtimeApp
@@ -137,7 +152,7 @@ func NewApp(options Options) *App {
 		},
 	})
 	runtimeApp.window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if runtimeApp.quitting {
+		if runtimeApp.quitting.Load() {
 			return
 		}
 		runtimeApp.window.Hide()
@@ -145,6 +160,7 @@ func NewApp(options Options) *App {
 	})
 	runtimeApp.createTray()
 	runtimeApp.attachHotkeys(options.Hotkeys)
+	runtimeApp.initUpdater()
 	return runtimeApp
 }
 
@@ -154,6 +170,9 @@ func (a *App) createTray() {
 	a.tray = a.application.SystemTray.New().AttachWindow(a.window).WindowOffset(2)
 	menu := a.application.NewMenu()
 	menu.Add("打开 AskShot").OnClick(func(*application.Context) { a.window.Show().Focus() })
+	menu.AddSeparator()
+	menu.Add("检查更新…").OnClick(func(*application.Context) { a.openUpdatePanel() })
+	menu.AddSeparator()
 	menu.Add("退出").OnClick(func(*application.Context) { a.Quit() })
 	a.tray.SetLabel("AskShot")
 	a.tray.SetTooltip("AskShot · 手机连接服务")
@@ -167,7 +186,7 @@ func (a *App) Run() error { return a.application.Run() }
 // Quit marks the shutdown as intentional so the close hook stops hiding the
 // window, then asks Wails to terminate.
 func (a *App) Quit() {
-	a.quitting = true
+	a.quitting.Store(true)
 	a.shutdownReason = "tray"
 	a.application.Quit()
 }
@@ -185,6 +204,7 @@ func (a *App) connectionState() contracts.StateResult {
 	state := a.gateway.State()
 	state.AppName = "AskShot"
 	state.AppPath = executableBundlePath()
+	state.Version = a.version
 	state.Packaged = packagedBuild()
 	state.BackgroundAvailable = a.tray != nil
 	if a.capture != nil {

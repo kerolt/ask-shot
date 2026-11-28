@@ -23,22 +23,37 @@ import (
 
 func main() { os.Exit(run(os.Args[1:])) }
 
+// version is injected at build time from build/config.yml:
+// -ldflags "-X main.version=$(VERSION)". Development builds keep "dev" and
+// do not check for updates.
+var version = "dev"
+
 // run wires the framework-free core, builds the shared doctor input and hands
 // the application to internal/shell. Wails itself is never imported here.
 func run(args []string) int {
+	// An updater helper child is the same binary re-executed with a sentinel
+	// environment variable. It must swap the bundle before AskShot opens the
+	// database or binds the gateway port, otherwise it exits on startup and
+	// the update never installs.
+	shell.HandleUpdateHelper()
+	if hasFlag(args, "--version") {
+		fmt.Println(version)
+		return 0
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	logger, err := obs.Init(cfg.DataDir)
+	logger, err := obs.InitVersion(cfg.DataDir, version)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	capturer := capture.New(logger)
 
-	if hasDoctorFlag(args) {
+	if hasFlag(args, "--doctor") {
 		doctor := buildDoctor(cfg, capturer, nil, nil, false)
 		report := logger.Doctor(cfg, doctor)
 		_ = obs.WriteDoctorFile(cfg, report)
@@ -94,6 +109,7 @@ func run(args []string) int {
 		Capture: capturer,
 		Assets:  desktop.Assets,
 		Logger:  logger,
+		Version: version,
 		Doctor: func() obs.DoctorReport {
 			return logger.Doctor(cfg, buildDoctor(cfg, capturer, chatService, server, true))
 		},
@@ -250,9 +266,9 @@ func hotkeyIssueFromFile(cfg config.Config) string {
 	return ""
 }
 
-func hasDoctorFlag(args []string) bool {
+func hasFlag(args []string, name string) bool {
 	for _, arg := range args {
-		if strings.TrimSpace(arg) == "--doctor" {
+		if strings.TrimSpace(arg) == name {
 			return true
 		}
 	}

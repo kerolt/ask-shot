@@ -6,6 +6,7 @@ import type {
   PromptDetail as GeneratedPromptDetail,
   PromptInfo as GeneratedPromptInfo,
   StateResult as GeneratedStateResult,
+  UpdateState as GeneratedUpdateState,
 } from "./generated/github.com/kerolt/ask-shot/internal/contracts/models.js";
 import type {
   ConnectionState,
@@ -15,6 +16,8 @@ import type {
   PromptDetail,
   PromptInfo,
   SnapBridge,
+  UpdateState,
+  UpdateStatus,
 } from "./contracts.ts";
 // The Wails asset server injects the runtime at this absolute URL. It is not a
 // file on disk, so TypeScript cannot resolve it and the error is expected.
@@ -23,6 +26,10 @@ import { Events } from "/wails/runtime.js";
 
 // hotkeyEventName matches the Go constant in internal/shell/hotkeys.go.
 const hotkeyEventName = "hotkey";
+// updateEventName and updateOpenEventName match the Go constants in
+// internal/shell/update.go.
+const updateEventName = "update";
+const updateOpenEventName = "update-open";
 
 function toState(state: GeneratedStateResult): ConnectionState {
   return {
@@ -69,6 +76,21 @@ function toHotkeyState(state: GeneratedHotkeyState): HotkeyState {
   return {
     bindings: (state.bindings ?? []).map(toBinding),
     prompts: (state.prompts ?? []).map(toPromptInfo),
+  };
+}
+
+function toUpdateState(state: GeneratedUpdateState): UpdateState {
+  return {
+    currentVersion: state.currentVersion ?? "",
+    status: (state.status as UpdateStatus) ?? "disabled",
+    version: state.version ?? "",
+    notes: state.notes ?? "",
+    publishedAt: state.publishedAt ?? 0,
+    progress: state.progress ?? 0,
+    downloaded: state.downloaded ?? 0,
+    total: state.total ?? 0,
+    error: state.error ?? "",
+    canUpdate: Boolean(state.canUpdate),
   };
 }
 
@@ -120,6 +142,25 @@ export const Bridge: SnapBridge = {
         });
       },
     );
+  },
+  updateState: async () => toUpdateState(await Business.UpdateState()),
+  checkUpdate: async () => toUpdateState(await Business.CheckUpdate()),
+  installUpdate: async () => toUpdateState(await Business.InstallUpdate()),
+  restartUpdate: () => Business.RestartUpdate(),
+  openReleasePage: () => Business.OpenReleasePage(),
+  onUpdateEvent: (callback) => {
+    if (!Events?.On) return () => undefined;
+    return Events.On<GeneratedUpdateState>(
+      updateEventName,
+      (event: { data?: GeneratedUpdateState }) => {
+        if (!event.data) return;
+        callback(toUpdateState(event.data));
+      },
+    );
+  },
+  onUpdateOpen: (callback) => {
+    if (!Events?.On) return () => undefined;
+    return Events.On(updateOpenEventName, () => callback());
   },
 };
 
