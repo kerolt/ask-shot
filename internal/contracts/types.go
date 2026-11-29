@@ -67,6 +67,7 @@ type UpdateState struct {
 	Total          int64  `json:"total"`
 	Error          string `json:"error"`
 	CanUpdate      bool   `json:"canUpdate"`
+	Revision       int64  `json:"revision"`
 }
 
 // HotkeyEvent is pushed to the desktop window after a global shortcut fires.

@@ -6,7 +6,7 @@ import { HostPanel, type HostStatus } from "./components/HostPanel.tsx";
 import { HotkeySection } from "./components/HotkeySection.tsx";
 import { PromptSection } from "./components/PromptSection.tsx";
 import { QrSection } from "./components/QrSection.tsx";
-import { UpdateDialog } from "./components/UpdateDialog.tsx";
+import { AboutDialog } from "./components/AboutDialog.tsx";
 import { Button } from "./ui/components/button.tsx";
 
 
@@ -64,9 +64,17 @@ export function App() {
     error: boolean;
   } | null>(null);
   const [update, setUpdate] = useState<UpdateState | null>(null);
-  const [updateOpen, setUpdateOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const updateRef = useRef<UpdateState | null>(null);
   const busy = useRef(false);
+
+  // 更新快照有两个来源：Go 推送的事件与调用返回值，两者不保证按顺序到达。
+  // revision 单调递增，只接受更新的快照，避免迟到的 checking 把终态盖回去。
+  const applyUpdate = useCallback((next: UpdateState) => {
+    setUpdate((previous) =>
+      previous && previous.revision > next.revision ? previous : next,
+    );
+  }, []);
 
   const applyState = useCallback((next: ConnectionState) => {
     setState(next);
@@ -145,17 +153,17 @@ export function App() {
     void window.snap
       .updateState()
       .then((next) => {
-        if (!stopped) setUpdate(next);
+        if (!stopped) applyUpdate(next);
       })
       .catch(() => undefined);
     const off = window.snap.onUpdateEvent((next) => {
-      if (!stopped) setUpdate(next);
+      if (!stopped) applyUpdate(next);
     });
     return () => {
       stopped = true;
       off();
     };
-  }, []);
+  }, [applyUpdate]);
 
   const reportUpdateError = useCallback((error: unknown) => {
     setNotice({ text: errorMessage(error), error: true, source: "action" });
@@ -163,19 +171,19 @@ export function App() {
 
   const checkUpdate = useCallback(async () => {
     try {
-      setUpdate(await window.snap.checkUpdate());
+      applyUpdate(await window.snap.checkUpdate());
     } catch (error) {
       reportUpdateError(error);
     }
-  }, [reportUpdateError]);
+  }, [applyUpdate, reportUpdateError]);
 
   const installUpdate = useCallback(async () => {
     try {
-      setUpdate(await window.snap.installUpdate());
+      applyUpdate(await window.snap.installUpdate());
     } catch (error) {
       reportUpdateError(error);
     }
-  }, [reportUpdateError]);
+  }, [applyUpdate, reportUpdateError]);
 
   const restartUpdate = useCallback(async () => {
     try {
@@ -197,13 +205,13 @@ export function App() {
     updateRef.current = update;
   }, [update]);
 
-  const closeUpdateDialog = useCallback(() => setUpdateOpen(false), []);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
 
-  // 版本号与托盘共用这个入口：只有空闲/已是最新/失败时才顺手再查一次，
+  // 关于弹窗与托盘共用这个入口：只有空闲/已是最新/失败时才顺手再查一次，
   // 已经发现新版本或正在下载时不打断当前流程。
-  const openUpdateDialog = useCallback(
+  const openAbout = useCallback(
     (check: boolean) => {
-      setUpdateOpen(true);
+      setAboutOpen(true);
       const current = updateRef.current;
       const needsCheck =
         !current ||
@@ -216,8 +224,8 @@ export function App() {
   );
 
   useEffect(
-    () => window.snap.onUpdateOpen(() => openUpdateDialog(true)),
-    [openUpdateDialog],
+    () => window.snap.onUpdateOpen(() => openAbout(true)),
+    [openAbout],
   );
 
   const devices: DeviceRow[] = (state?.devices ?? []).map((device) => ({
@@ -232,7 +240,7 @@ export function App() {
         state={state}
         update={update}
         status={statusOf(state)}
-        onOpenUpdate={openUpdateDialog}
+        onOpenAbout={openAbout}
         testing={testing}
         onPermission={() => void run(() => window.snap.permission())}
         onCopyPath={() =>
@@ -275,18 +283,10 @@ export function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center px-6 [--wails-draggable:drag]">
-          <div className="min-w-0">
-            <h1 className="text-xl leading-tight font-semibold tracking-tight">
-              连接手机
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              手机负责提问，电脑提供屏幕。
-            </p>
-          </div>
-        </header>
+        {/* 顶部通栏留作拖拽区：双击由 Wails 交给系统缩放/最大化。 */}
+        <div className="h-14 shrink-0 [--wails-draggable:drag]" />
 
-        <main className="flex-1 overflow-y-auto px-6 pt-5 pb-6">
+        <main className="flex-1 overflow-y-auto px-6 pb-6">
           <div className="grid gap-5 xl:grid-cols-[auto_1fr]">
             <QrSection
               qr={state?.qr ?? ""}
@@ -380,10 +380,10 @@ export function App() {
         </footer>
       </div>
 
-      <UpdateDialog
-        open={updateOpen}
+      <AboutDialog
+        open={aboutOpen}
         update={update}
-        onClose={closeUpdateDialog}
+        onClose={closeAbout}
         onCheck={checkUpdate}
         onInstall={installUpdate}
         onRestart={restartUpdate}

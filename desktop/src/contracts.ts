@@ -70,6 +70,7 @@ export interface UpdateState {
   total: number;
   error: string;
   canUpdate: boolean;
+  revision: number;
 }
 
 export interface PromptInfo {

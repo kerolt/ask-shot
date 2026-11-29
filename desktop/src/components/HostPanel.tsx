@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ScanLine, X } from "lucide-react";
+import { ArrowUp, Check, Info, ScanLine, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, type BadgeVariant } from "../ui/components/badge.tsx";
 import { Button } from "../ui/components/button.tsx";
@@ -16,7 +16,7 @@ interface HostPanelProps {
   state: ConnectionState | null;
   update: UpdateState | null;
   status: HostStatus;
-  onOpenUpdate: (check: boolean) => void;
+  onOpenAbout: (check: boolean) => void;
   testing: boolean;
   onPermission: () => void;
   onTest: () => void;
@@ -25,12 +25,6 @@ interface HostPanelProps {
   onSelectNetwork: (address: string) => void;
   captureNotice: { text: string; error: boolean } | null;
   onDismissCaptureNotice: () => void;
-}
-
-function versionLabel(version: string | undefined): string {
-  if (!version) return "";
-  if (version === "dev") return "开发版";
-  return "v" + version;
 }
 
 function updatePillLabel(update: UpdateState): string {
@@ -66,7 +60,7 @@ export function HostPanel({
   state,
   update,
   status,
-  onOpenUpdate,
+  onOpenAbout,
   testing,
   onPermission,
   onTest,
@@ -81,7 +75,6 @@ export function HostPanel({
   const granted = state?.permission === "granted";
   const pending = state?.permission === "not-determined";
   const devMode = state ? !state.packaged : false;
-  const version = update?.currentVersion || state?.version || "";
   const showUpdate = Boolean(update?.version) && update !== null && [
     "available",
     "downloading",
@@ -295,13 +288,14 @@ export function HostPanel({
 
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-6 text-xs text-muted-foreground">
         <button
-          id="app-version"
+          id="app-about"
           type="button"
-          title="检查更新"
-          onClick={() => onOpenUpdate(true)}
-          className="rounded px-1 py-0.5 transition-colors hover:bg-accent hover:text-foreground"
+          title="关于 AskShot"
+          aria-label="关于 AskShot"
+          onClick={() => onOpenAbout(true)}
+          className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          {versionLabel(version)}
+          <Info className="size-4" aria-hidden="true" />
         </button>
         {showUpdate && update && (
           <button
@@ -309,7 +303,7 @@ export function HostPanel({
             type="button"
             title={updatePillTitle(update)}
             aria-label={updatePillTitle(update)}
-            onClick={() => onOpenUpdate(false)}
+            onClick={() => onOpenAbout(false)}
             className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
           >
             <ArrowUp className="size-3.5" aria-hidden="true" />

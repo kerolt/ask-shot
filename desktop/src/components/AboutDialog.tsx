@@ -1,9 +1,9 @@
-import { Download, RefreshCw, RotateCw, X } from "lucide-react";
+import { Download, RefreshCw, RotateCw, ScanLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { UpdateState, UpdateStatus } from "../contracts.ts";
 import { Button } from "../ui/components/button.tsx";
 
-interface UpdateDialogProps {
+interface AboutDialogProps {
   open: boolean;
   update: UpdateState | null;
   onClose: () => void;
@@ -91,9 +91,8 @@ function actionLabel(status: UpdateStatus): string {
   }
 }
 
-// 更新入口收在左栏底部的版本号里：平时只有版本，检测到新版本才出现胶囊，
-// 详情与安装/重启都放在这个弹窗里。
-export function UpdateDialog({
+// 左栏底部的「关于」入口：应用简介、版本号与自更新都收在这个弹窗里。
+export function AboutDialog({
   open,
   update,
   onClose,
@@ -101,7 +100,7 @@ export function UpdateDialog({
   onInstall,
   onRestart,
   onOpenRelease,
-}: UpdateDialogProps) {
+}: AboutDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState("");
   const status = update?.status ?? "disabled";
@@ -181,23 +180,21 @@ export function UpdateDialog({
   return (
     <dialog
       ref={dialogRef}
-      id="update-dialog"
-      aria-label="AskShot 更新"
+      id="about-dialog"
+      aria-label="关于 AskShot"
       className="m-auto w-[min(92vw,30rem)] rounded-xl border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-foreground/25"
     >
       <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-3.5">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <RefreshCw
-              className="size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            AskShot 更新
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {versionLabel(update?.currentVersion)}
-            {update?.version ? " → v" + update.version : ""}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <ScanLine className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">AskShot</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              手机扫码连接这台电脑，截图与提问都在手机上完成。
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -211,14 +208,19 @@ export function UpdateDialog({
       </div>
 
       <div className="px-5 py-4">
+        <p className="text-xs font-medium">
+          {versionLabel(update?.currentVersion)}
+          {update?.version ? " → v" + update.version : ""}
+        </p>
         <p
           className={
-            "text-xs leading-relaxed break-words " +
-            (status === "error"
-              ? "text-destructive"
-              : "text-muted-foreground")
+            "mt-1.5 flex items-center gap-1.5 text-xs leading-relaxed break-words " +
+            (status === "error" ? "text-destructive" : "text-muted-foreground")
           }
         >
+          {busy && (
+            <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />
+          )}
           {statusText(update)}
         </p>
 

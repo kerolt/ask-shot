@@ -61,6 +61,9 @@ type App struct {
 	updateRelease  *updater.Release
 	updateProgress updater.Progress
 	updateError    string
+	// updateRevision 随每次状态变化递增：弹窗同时从事件与调用返回值取快照，
+	// 前端用它丢弃迟到的旧快照（例如已结束的检查又覆盖回 checking）。
+	updateRevision int64
 }
 
 // NewApp creates the Wails application, the stable business bridge and the
@@ -167,14 +170,23 @@ func NewApp(options Options) *App {
 // createTray installs the menu bar entry and keeps the app alive after the
 // last window closes.
 func (a *App) createTray() {
-	a.tray = a.application.SystemTray.New().AttachWindow(a.window).WindowOffset(2)
+	a.tray = a.application.SystemTray.New()
+	if runtime.GOOS == "windows" {
+		// Windows 的托盘图标点击用来切换窗口，菜单留给右键。
+		a.tray.AttachWindow(a.window).WindowOffset(2)
+	}
 	menu := a.application.NewMenu()
 	menu.Add("打开 AskShot").OnClick(func(*application.Context) { a.window.Show().Focus() })
 	menu.AddSeparator()
 	menu.Add("检查更新…").OnClick(func(*application.Context) { a.openUpdatePanel() })
 	menu.AddSeparator()
 	menu.Add("退出").OnClick(func(*application.Context) { a.Quit() })
-	a.tray.SetLabel("AskShot")
+	// 菜单栏放图标：macOS 用模板图标跟随亮暗外观，其他平台用彩色原图。
+	if runtime.GOOS == "darwin" {
+		a.tray.SetTemplateIcon(trayTemplateIconPNG)
+	} else {
+		a.tray.SetIcon(trayColorIconPNG)
+	}
 	a.tray.SetTooltip("AskShot · 手机连接服务")
 	a.tray.SetMenu(menu)
 	a.loggerInfo("tray", "tray.create", "托盘已创建", map[string]any{"ok": true})

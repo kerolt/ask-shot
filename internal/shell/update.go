@@ -188,6 +188,7 @@ func (a *App) setUpdateStatus(status, message string) {
 	a.updateMu.Lock()
 	a.updateStatus = status
 	a.updateError = message
+	a.updateRevision++
 	if status == updateStatusChecking || status == updateStatusUpToDate {
 		a.updateRelease = nil
 		a.updateProgress = updater.Progress{}
@@ -201,6 +202,7 @@ func (a *App) setUpdateRelease(status string, release *updater.Release) {
 	a.updateStatus = status
 	a.updateRelease = release
 	a.updateError = ""
+	a.updateRevision++
 	if status == updateStatusDownload {
 		a.updateProgress = updater.Progress{}
 	}
@@ -212,6 +214,7 @@ func (a *App) setUpdateProgress(progress updater.Progress) {
 	a.updateMu.Lock()
 	a.updateStatus = updateStatusDownload
 	a.updateProgress = progress
+	a.updateRevision++
 	a.updateMu.Unlock()
 	a.emitUpdateState()
 }
@@ -235,6 +238,7 @@ func (a *App) updateState() contracts.UpdateState {
 		Downloaded:     progress.Written,
 		Total:          progress.Total,
 		CanUpdate:      a.updateStatus != updateStatusDisabled,
+		Revision:       a.updateRevision,
 	}
 	if release != nil {
 		state.Version = release.Version
@@ -308,7 +312,9 @@ func (a *App) checkUpdate() contracts.UpdateState {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), updateCheckTimeout)
 	defer cancel()
-	if _, err := a.application.Updater.Check(ctx); err != nil {
+	release, err := a.application.Updater.Check(ctx)
+	a.settleUpdateCheck(release, err)
+	if err != nil {
 		// EventError already stored a friendly message; this covers a failed
 		// emission path without duplicating it.
 		if a.updateState().Error == "" {
@@ -316,6 +322,35 @@ func (a *App) checkUpdate() contracts.UpdateState {
 		}
 	}
 	return a.updateState()
+}
+
+// settleUpdateCheck writes the check result into the snapshot before the call
+// returns. The updater reports the same result through events on their own
+// goroutines, so without this the caller could hand the window a stale
+// "checking" snapshot that then overwrites the fresher state.
+func (a *App) settleUpdateCheck(release *updater.Release, err error) {
+	a.updateMu.Lock()
+	if a.updateStatus != updateStatusChecking {
+		// An event handler already moved past checking (or a download started).
+		a.updateMu.Unlock()
+		return
+	}
+	switch {
+	case err != nil:
+		a.updateStatus = updateStatusError
+		a.updateError = friendlyUpdateError(err.Error())
+	case release != nil:
+		a.updateStatus = updateStatusAvailable
+		a.updateRelease = release
+		a.updateError = ""
+	default:
+		a.updateStatus = updateStatusUpToDate
+		a.updateRelease = nil
+		a.updateError = ""
+	}
+	a.updateRevision++
+	a.updateMu.Unlock()
+	a.emitUpdateState()
 }
 
 // installUpdate downloads, verifies and stages the pending release. The swap

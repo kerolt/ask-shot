@@ -91,6 +91,7 @@ function toUpdateState(state: GeneratedUpdateState): UpdateState {
     total: state.total ?? 0,
     error: state.error ?? "",
     canUpdate: Boolean(state.canUpdate),
+    revision: state.revision ?? 0,
   };
 }
 

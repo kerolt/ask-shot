@@ -2,6 +2,36 @@
 
 更新日期：2026-11-29。AskShot 是 **Wails v3 + Go 单实现**：没有 Electron、没有旧数据迁移层、没有测试服务器与浏览器 E2E。验证面只有 Go 单测、`--doctor` 与人工启动。
 
+## 2026-11-29 顶栏、托盘图标与关于弹窗
+
+### 实现
+
+- 顶栏：删除主栏「连接手机」标题与说明，原地留 `h-14` 透明带，只做拖拽区；主栏内容从 `pt-5` 开始。
+- 托盘图标：`SetLabel("AskShot")` 会让菜单栏显示一段文字，改成图标。两个 44×44 PNG 都由 `build/appicon.png` 生成：`internal/shell/assets/trayicon.png`（黑底透明模板图，字形四周留 6px 内边距，视觉尺寸与小图标一致；macOS 用 `SetTemplateIcon` 跟随亮暗外观）、`assets/trayicon-color.png`（彩色原图满幅，Windows 用 `SetIcon`）。Wails 会把图拉到状态栏满高，字形不内缩就会显得偏大。
+- 托盘点击：macOS 不再 `AttachWindow`。之前左键点击走 `defaultClickHandler`，把窗口藏起来且菜单不可达；现在左键直接弹出菜单（打开 AskShot / 检查更新… / 退出）。Windows 保留 `AttachWindow`（左键切窗口、右键菜单）。
+- 关于弹窗：左栏底部版本号文字换成 `Info` 图标；`UpdateDialog` 改为 `AboutDialog`，内容为图标 + 简介 + 版本 + 更新状态/进度/说明 + 检查更新、安装、重启、打开发布页。托盘「检查更新…」打开同一个弹窗。
+- 检查更新卡在「正在检查更新」：updater 用事件在独立 goroutine 上报结果，`checkUpdate` 返回的快照可能还是 `checking`，前端又把调用返回值直接覆盖事件推来的终态，于是停在 `checking`。`checkUpdate` 现在在 `Updater.Check` 返回后同步落定终态（`settleUpdateCheck`，只在仍为 `checking` 时写入），并给 `contracts.UpdateState` 加 `revision`；前端 `applyUpdate` 只接受 `revision` 更大的快照。
+
+### 本轮实际执行
+
+| 命令/动作 | 结果 |
+| --- | --- |
+| `make check` | 通过：bindings、desktop/web/根 tsc、`scripts/check.ts`、`go vet`、`go test -race` |
+| `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags purego ./...` | 通过（交叉编译） |
+| 菜单栏图标 | 菜单栏显示扫描框字形，原有「AskShot」文字项消失 |
+| 托盘左键 | 弹出菜单：打开 AskShot / 检查更新… / 退出；窗口保持可见 |
+| 托盘「检查更新…」 | 窗口前置并打开关于弹窗，结局 `已是最新版本。` |
+| 关于弹窗 | 简介、`v3.0.0`、更新状态、关闭/检查更新均正常；截图 `docs/desktop-about.png` |
+| 连续检查三次 | 每次都落到 `已是最新版本。`，不再停在 `正在检查更新…` |
+| 顶栏拖拽与双击 | CGEvent 在空白顶带按住拖 (-100, 60)：窗口 305,125 → 205,185；双击：859×739 → 1470×923 @0,33，再双击回到 205,185 |
+
+窗口截图 `docs/desktop.png` 为本次构建实际渲染。
+
+### 未验收
+
+- Windows 真机：托盘彩色图标、左键切窗口与右键菜单只在 Windows 上生效，本轮只做了交叉编译。
+- 更新安装链路：当前最新发布就是 `v3.0.0`，所以只有「已是最新版本」路径被跑到；下载、校验、换包与重启仍未真机执行。
+
 ## 2026-11-29 窗口拖拽与双击缩放
 
 ### 原因
@@ -33,6 +63,7 @@
 - Windows 真机：只做了 macOS 本机验证；Windows 上窗口仍带原生标题栏，顶带拖拽与双击行为未在真机确认。
 - 合成鼠标事件来自 `CGEvent`，没有用真实鼠标手势复核触控板双击（系统偏好里的双击速度与位置阈值未单独调整）。
 
+
 ## 2026-11-28 应用内更新（手动检查 + 就地安装）
 
 ### 实现
@@ -52,7 +83,7 @@
 | `make checksums`（仅 macOS 产物） | 通过：zip 校验和 `a49b2688…`；发布用的双平台清单由 `release.yml` 生成 |
 | `build/dist/AskShot.app/Contents/MacOS/AskShot --version` | `3.0.0` |
 | `SNAP_DATA_DIR=<tmp> …/AskShot --doctor` | 10 pass + 1 warn（未配置模型），0 error |
-| 打包产物启动 | 日志 `update.ready version=3.0.0`；左栏底部只显示 `v3.0.0`，点版本号打开更新弹窗，截图 `docs/desktop.png` 与 `docs/desktop-update.png` |
+| 打包产物启动 | 日志 `update.ready version=3.0.0`；左栏底部只显示 `v3.0.0`，点版本号打开更新弹窗，截图 `docs/desktop.png` |
 | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags purego ./...` | 通过（交叉编译） |
 | `git diff --check` | 通过 |
 
