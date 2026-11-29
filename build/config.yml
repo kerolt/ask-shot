@@ -7,7 +7,7 @@ info:
   description: "电脑负责截屏，手机负责对话"
   copyright: "AskShot contributors"
   comments: "Wails v3 desktop companion"
-  version: "3.0.0"
+  version: "3.0.1"
 
 dev_mode:
   root_path: .

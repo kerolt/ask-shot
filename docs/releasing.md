@@ -93,7 +93,7 @@ make doctor         # 源码态无 GUI 自检
 
 实现位于 `internal/shell/update.go`，使用 Wails v3 自带的 `pkg/updater`：GitHub Releases 作为更新源，`WindowNone` + 桌面 React 卡片，不打开框架自带的英文更新窗口。
 
-- 托盘「检查更新…」与左栏底部的版本号都会打开更新弹窗，流程为 `Check` → `DownloadAndInstall` → 用户确认后 `Restart`。平时左栏底部只显示版本号，检测到新版本才出现「更新」胶囊。
+- 托盘「检查更新…」与左下角「关于」都会打开同一个更新弹窗，流程为 `Check` → `DownloadAndInstall` → 用户确认后 `Restart`。弹窗里显示简介、版本与更新状态，检测到新版本时左下角才出现「更新」胶囊。
 - 下载完成后先校验 `SHA256SUMS` 中的对应行，再暂存；点「重启并安装」后 helper 子进程等旧进程退出，替换 `.app` / `.exe` 并重新启动。替换失败会回滚并用旧版本启动，helper 日志在 `$TMPDIR/wails-update-<pid>.log`。
 - 更新源只读 GitHub 的 latest 非预发布 release；tag 必须是 `v<version>`，客户端按 semver 只升不降。
 - 更新包规则：
