@@ -4,7 +4,7 @@ import { Badge, type BadgeVariant } from "../ui/components/badge.tsx";
 import { Button } from "../ui/components/button.tsx";
 import type { ConnectionState, UpdateState } from "../contracts.ts";
 
-// 无标题栏窗口：侧栏标题带即拖拽区；macOS 红绿灯下移到带内，左侧留白避让。
+// 隐藏标题栏窗口：顶部标题带是 Wails 拖拽区，双击由 Wails 交给系统缩放；macOS 红绿灯下移到带内，左侧留白避让。
 const isDarwin = navigator.userAgent.includes("Macintosh");
 
 export interface HostStatus {
@@ -94,7 +94,7 @@ export function HostPanel({
     <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-card md:flex">
       <div
         className={
-          "flex h-14 shrink-0 items-center gap-2.5 px-6 [-webkit-app-region:drag] " +
+          "flex h-14 shrink-0 items-center gap-2.5 px-6 [--wails-draggable:drag] " +
           (isDarwin ? "pl-[96px]" : "")
         }
       >

@@ -1,6 +1,37 @@
 # 验收记录
 
-更新日期：2026-11-28。AskShot 是 **Wails v3 + Go 单实现**：没有 Electron、没有旧数据迁移层、没有测试服务器与浏览器 E2E。验证面只有 Go 单测、`--doctor` 与人工启动。
+更新日期：2026-11-29。AskShot 是 **Wails v3 + Go 单实现**：没有 Electron、没有旧数据迁移层、没有测试服务器与浏览器 E2E。验证面只有 Go 单测、`--doctor` 与人工启动。
+
+## 2026-11-29 窗口拖拽与双击缩放
+
+### 原因
+
+3.0.0 换成 Wails v3 后，桌面页仍保留 Electron 的 `-webkit-app-region: drag`。Wails 的隐藏标题栏窗口只认 CSS 自定义属性 `--wails-draggable: drag`（`pkg/application` 的 drag runtime 读取计算样式后经桥回调 `wails:drag`），于是顶部既没有拖拽区，也没有被 `wails:drag:doubleclick` 分支接管的双击事件。macOS 又是 `MacTitleBarHiddenInset`，原生标题栏不可点，所以拖拽与双击缩放同时失效。
+
+### 实现
+
+- `desktop/src/App.tsx`：「连接手机」标题从滚动区内的 header 移到主栏顶部固定带（`h-14`、`[--wails-draggable:drag]`），主栏滚动区改为 `pt-5 pb-6`。
+- `desktop/src/components/HostPanel.tsx`：侧栏品牌带同样改为 `[--wails-draggable:drag]`，与主栏顶带拼成一条 56px 的通栏拖拽区。
+- 交互元素不在拖拽带内，自定义属性不会被按钮继承，点击行为不变。
+- `scripts/check.ts`：新增 `no-electron-drag-region` 守卫，`desktop/src` 再出现 `-webkit-app-region` 即失败。
+
+### 本轮实际执行
+
+| 命令 | 结果 |
+| --- | --- |
+| `make check` | 通过：bindings、desktop/web/根 tsc、`scripts/check.ts`、`go vet`、`go test -race` |
+| 守卫负向验证 | 临时加入含 `-webkit-app-region` 的 `desktop/src` 文件后 `node scripts/check.ts` 报错退出，删除后恢复通过 |
+| `CGO_ENABLED=0 go build -tags purego -ldflags "-X main.version=3.0.0"` | 通过，隔离数据目录启动 |
+| 真机窗口拖拽 | 用 CGEvent 在顶带按住拖动：主栏顶带 (1005,153) 拖 (-150,70)、侧栏品牌带 (305,223) 拖 (80,-40)，窗口左上角从 305,125 → 155,195 → 235,155，与拖动距离一致 |
+| 真机双击缩放 | 同一顶带双击：窗口 859×739 @305,125 → 1470×923 @0,33（`AppleActionOnDoubleClick=Maximize` 的填充屏幕），再次双击回到 859×739 @305,125 |
+| 点击不受影响 | 点击底栏「暂停手机访问」，日志出现 `gw.paused paused=true` |
+
+截图 `docs/desktop.png` 为本次构建实际渲染（窗口截图，缩放到 1400 宽）。
+
+### 未验收
+
+- Windows 真机：只做了 macOS 本机验证；Windows 上窗口仍带原生标题栏，顶带拖拽与双击行为未在真机确认。
+- 合成鼠标事件来自 `CGEvent`，没有用真实鼠标手势复核触控板双击（系统偏好里的双击速度与位置阈值未单独调整）。
 
 ## 2026-11-28 应用内更新（手动检查 + 就地安装）
 

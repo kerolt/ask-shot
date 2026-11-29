@@ -275,14 +275,18 @@ export function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 overflow-y-auto px-6 py-6">
-          <header className="mb-5 [-webkit-app-region:drag]">
-            <h1 className="text-xl font-semibold tracking-tight">连接手机</h1>
+        <header className="flex h-14 shrink-0 items-center px-6 [--wails-draggable:drag]">
+          <div className="min-w-0">
+            <h1 className="text-xl leading-tight font-semibold tracking-tight">
+              连接手机
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               手机负责提问，电脑提供屏幕。
             </p>
-          </header>
+          </div>
+        </header>
 
+        <main className="flex-1 overflow-y-auto px-6 pt-5 pb-6">
           <div className="grid gap-5 xl:grid-cols-[auto_1fr]">
             <QrSection
               qr={state?.qr ?? ""}

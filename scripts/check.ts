@@ -139,6 +139,12 @@ for (const rule of forbidden) {
 }
 
 // ---- Electron 残留 ----
+// Wails 的隐藏标题栏窗口靠 --wails-draggable 拖拽，Electron 的 app-region 在这里没有任何效果。
+for (const file of walk(path.join(ROOT, "desktop/src"))) {
+  if (!/\.(ts|tsx|css)$/.test(file)) continue;
+  if (fs.readFileSync(file, "utf8").includes("-webkit-app-" + "region"))
+    fail(path.relative(ROOT, file) + " 仍在使用 Electron 的拖拽区域写法");
+}
 for (const relative of [
   "src",
   "out",
@@ -251,6 +257,7 @@ console.log(
         "no-test-server",
         "self-contained-frontends",
         "no-electron-leftovers",
+        "no-electron-drag-region",
         "no-migration-leftovers",
         "no-smoke-tests",
       ],
