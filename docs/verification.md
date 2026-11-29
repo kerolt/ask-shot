@@ -26,13 +26,16 @@
 | 顶栏拖拽与双击 | CGEvent 在空白顶带按住拖 (-100, 60)：窗口 305,125 → 205,185；双击：859×739 → 1470×923 @0,33，再双击回到 205,185 |
 | `make package-mac`（3.0.1） | 通过：`.app`、`dmg`、`zip`，`scripts/release verify` 输出 version 3.0.1、licenses 齐备 |
 | 打包产物启动 | `build/dist/AskShot.app` 正常渲染，托盘同款图标，关于弹窗显示 `v3.0.1` 与「已是最新版本。」 |
+| 发布 `v3.0.1` | release 工作流 [46233717007](https://github.com/kerolt/ask-shot/actions/runs/46233717007) 三个 job 全绿：macos（check / test / package-mac / doctor）、windows（check RACE= / package-win / doctor）、release |
+| Release 资产 | dmg、mac zip、win setup exe、win zip、win 裸 exe 与 `SHA256SUMS`；清单里的两行 digest 与上传资产一致，应用内更新可直接校验 |
 
 窗口截图 `docs/desktop.png` 为本次构建实际渲染。
 
 ### 未验收
 
 - Windows 真机：托盘彩色图标、左键切窗口与右键菜单只在 Windows 上生效，本轮只做了交叉编译。
-- 更新安装链路：当前最新发布就是 `v3.0.0`，所以只有「已是最新版本」路径被跑到；下载、校验、换包与重启仍未真机执行。
+- Windows 真机：托盘彩色图标、左键切窗口与右键菜单只在 Windows 上生效；CI 已交叉编译与打 NSIS 包，真机运行未做。
+- 更新安装链路：本轮只跑到「已是最新版本」与校验文件生成；下载、校验、换包与重启仍未真机执行。
 
 ## 2026-11-29 窗口拖拽与双击缩放
 
